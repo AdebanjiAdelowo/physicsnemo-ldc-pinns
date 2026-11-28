@@ -216,7 +216,7 @@ python scripts/evaluate.py --config full --verify device=cpu "study.reynolds=[10
 python scripts/evaluate.py --config full device=cpu
 python scripts/results.py publish runs/full
 python scripts/analyse_full.py --runs-root runs
-python scripts/plot_results.py --study results/full --out figures
+python scripts/plot_results.py --study results/full --out figures --compare-reduced results/local
 python -m pytest -q
 ```
 
@@ -335,6 +335,10 @@ With three seeds the $t$ intervals are wide and describe these runs only.
 ![Error and residual against the Reynolds number at the upstream settings](figures/full_error_vs_reynolds.png)
 
 *Study at the upstream settings. Velocity error and unweighted residual of the $x$ momentum equation, one point per seed.*
+
+![Velocity error at the reduced and the upstream budget, seed by seed](figures/full_budget_comparison.png)
+
+*Velocity error of each seed at the reduced budget (Apple MPS) and at the upstream budget (CUDA). The two budgets ran on different devices, so differences of about 0.03 or less are within device variation.*
 
 ## Interpretation
 

@@ -10,13 +10,25 @@ Status: **DONE** means run and reported. **PENDING** means fully specified, with
 |---|---|---|---|---|---|---|
 | `official` | 10 000 | 4000 / 2000 | $6.0 \times 10^7$ | 10 | 1 | run |
 | `local` | 5000 | 1000 / 500 | $7.5 \times 10^6$ (1/8 of `official`) | 10, 100, 400 | 3 | run |
-| `full` | 10 000 | 4000 / 2000 | $6.0 \times 10^7$ per run | 10, 100, 400 | 3 | run (CUDA, T4) |
+| `full` | 10 000 | 4000 / 2000 | $6.0 \times 10^7$ per run | 10, 100, 400 | 3 | run (CUDA, T4), artifacts verified |
 
 Before G1, the only pair with the same Reynolds number and seed at both budgets was Re = 10, seed 0 (0.473 reduced, 0.383 upstream). G1 gives all nine pairs; the reduced and upstream-budget studies ran on different devices (MPS and CUDA), and the same configuration and seed differs by 0.03 between them (0.383 on MPS, 0.350 on CUDA).
 
 ## G1. The study at the upstream budget (`configs/full.yaml`): DONE
 
 **Outcome.** Run on Kaggle T4 GPUs, one session per Reynolds number, 7.8 GPU-hours of training. The failure at Re = 100 and 400 persists (errors 0.66 to 0.90, no or a weak displaced primary vortex), the lid-layer counterexample still matches or beats every trained network at those Reynolds numbers, and the constant-field collapse did not recur (0 of 9). Report: [FULL_BUDGET_STUDY.md](FULL_BUDGET_STUDY.md). The plan below is kept as it was written; the executed procedure differs in that the launcher installs `uv.lock` (`uv sync --frozen`), takes `REYNOLDS` to split the study, and the sessions are combined with `scripts/results.py merge`, as in section 9 of the report.
+
+**Verification (2026-11-28).** The nine checkpoints, optimiser states, histories and summaries were checked again on CPU: checksums match, every metric recomputes to $4.3 \times 10^{-11}$, and `analyse_full.py` reproduces `analysis.json` exactly ([FULL_BUDGET_STUDY.md, section 10](FULL_BUDGET_STUDY.md#10-independent-verification-of-the-artifacts)). G1 needs no further GPU session.
+
+**Launcher capabilities not needed for G1.** For later GPU studies (G3, G9), `kaggle/run_cuda.ipynb` already pins a commit, installs `uv.lock`, runs the tests, a CUDA smoke study and a timing probe, refuses step B when the projection exceeds `SESSION_BUDGET_HOURS`, splits by Reynolds number and skips finished runs (`--resume`). It does **not** have:
+
+| Capability | Status | Note |
+|---|---|---|
+| Named modes (probe only, full, selected runs, resume) | NOT IMPLEMENTED | `RUN_FULL` and `REYNOLDS` cover probe only, full and per-Reynolds-number selection; there is no per-seed selection |
+| Two independent runs on two T4s (`CUDA_VISIBLE_DEVICES`) | NOT IMPLEMENTED, not measured | each G1 session was allocated two T4s and used one. Concurrent runs would need separate output and reference-cache paths, and their throughput has to be measured, not assumed to double |
+| Resuming inside a run from an intermediate checkpoint | NOT IMPLEMENTED | `--resume` restarts an unfinished run from step 0. True resumption would need the optimiser, scheduler, RNG and sampler states restored and a test that it matches an uninterrupted run |
+| Packaging after every run | NOT IMPLEMENTED | archives are written once, at the end of step B |
+| Overhead in the projection | partial | the projection is training time only. In G1 a session took 0.09 to 0.16 h beyond its training time for setup, tests, probe, references, evaluation and packaging (session time minus `train_seconds`) |
 
 **Question.** Does the failure at Re = 100 and 400 persist at the budget of the example? What is the seed spread at that budget?
 
@@ -161,7 +173,7 @@ The recipe keeps the last iterate. `full/re0010_seed2` ends on a loss spike (err
 
 ## Order of work
 
-1. G1: done.
+1. G1: done and verified.
 2. G7 and G2: decide between an optimisation failure and loss degeneracy.
 3. G3 (A1, A2 first): tests the cause, after approval of the methodological change.
 4. G4, G5, G6: strengthen secondary points.

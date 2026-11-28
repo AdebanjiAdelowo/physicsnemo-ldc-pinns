@@ -216,6 +216,29 @@ python scripts/evaluate.py --config full --verify device=cpu "study.reynolds=[10
 python scripts/evaluate.py --config full device=cpu
 python scripts/results.py publish runs/full
 python scripts/analyse_full.py --runs-root runs
-python scripts/plot_results.py --study results/full --out figures
+python scripts/plot_results.py --study results/full --out figures --compare-reduced results/local
 python -m pytest -q
 ```
+
+## 10. Independent verification of the artifacts
+
+On 2026-11-28 the downloaded artifacts were checked again on CPU (Apple M3 Pro), from the commit that adds this section. Nothing was retrained.
+
+| Check | Result |
+|---|---|
+| SHA-256 of every final checkpoint (`.mdlus` and `checkpoint.0.10000.pt`) against `analysis.json`; for Re = 10 also against the files inside the Kaggle evaluation bundle | 9 of 9 match |
+| `history.csv` ends at step 10 000 and its last row equals `final_loss_terms` and `final_train_loss` in `train_metrics.json` | 9 of 9 |
+| Optimiser state (Adam moments, `step` = 10 000 in every slot) and scheduler state present in the checkpoint | 9 of 9 |
+| `summary.json`, `summary.csv`, `train_metrics.json` and `eval_metrics.json` agree field by field | 9 of 9 |
+| Predicted fields recomputed from each checkpoint against `fields.npz` (plotting data) | agree to $10^{-6}$ relative |
+| `scripts/audit.py --studies full`: stored against recomputed metrics | worst relative difference $4.3 \times 10^{-11}$; written to [`results/audit/audit_full.json`](../results/audit/audit_full.json) |
+| `scripts/analyse_full.py` run again | identical to the tracked `analysis.json` in every value; only the commit and timestamp metadata differ |
+| Test suite | 58 passed |
+
+The audit's validation losses use new random draws, so they differ from section 2 within one to two standard errors (for example Re 100, seed 1: $(7.16 \pm 0.13) \times 10^{-4}$ against $(7.37 \pm 0.10) \times 10^{-4}$). No conclusion of sections 2 to 7 changes.
+
+The verification script and its logs are kept outside Git under `runs/verification/`.
+
+![Velocity error at the two budgets, seed by seed](../figures/full_budget_comparison.png)
+
+*Velocity error of each seed at the reduced budget (Apple MPS) and the upstream budget (CUDA), the pairs of section 3. Differences of about 0.03 or less are within device variation.*
