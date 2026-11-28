@@ -1,0 +1,261 @@
+"""Independent CPU analysis of the G2 pilot (docs/G2_OPTIMIZATION_STUDY.md, section 2).
+
+1. verifies the SHA-256 manifest of every stage and that every continuation reached its last step
+   and started from its initialisation;
+2. recomputes the initialisation gates on CPU from the saved weights and compares them with the
+   GPU record;
+3. computes the pre-registered diagnostics at every saved checkpoint on fixed points;
+4. runs the full G7 fit at the principal checkpoints and checks the cheap fit against it;
+5. applies the interpretation rules of section 2.4.
+
+Writes ``results/g2/pilot/g2_pilot.json``, ``trajectories.csv`` and ``fields.npz``.
+"""
+
+import argparse
+import csv
+import json
+import math
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+from _bootstrap import ROOT
+
+from pinn_cavity import engine, g2
+from pinn_cavity import lid_layer_fit as llf
+from pinn_cavity.config import load_config
+from pinn_cavity.diagnostics import sampled_loss
+from pinn_cavity.equations import viscosity
+from pinn_cavity.provenance import collect_metadata
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import run_g2  # noqa: E402
+
+DEVICE = torch.device("cpu")
+CHEAP_DELTA_TOLERANCE = 0.05
+CHEAP_DISTANCE_TOLERANCE = 0.01
+TRAJECTORY_COLUMNS = [
+    "strategy", "step", "velocity_rel_l2", "velocity_rel_l2_core", "lid_layer_distance", "delta_over_width", "eps_over_width",
+    "psi_min_over_reference", "vortex_x", "vortex_y", "v_share_of_velocity_norm", "loss", *engine.LOSS_TERMS,
+    "residual_rms_continuity", "residual_rms_momentum_x", "residual_rms_momentum_y", "no_slip_rms_error_without_corners",
+    "lid_u_rms_error_without_corners",
+]
+
+
+def compare(stored, recomputed, path=""):
+    """Largest relative difference between two nested records of numbers."""
+    worst = 0.0
+    if isinstance(stored, dict):
+        for k in stored:
+            if k in recomputed:
+                worst = max(worst, compare(stored[k], recomputed[k], f"{path}/{k}"))
+    elif isinstance(stored, (int, float)) and not isinstance(stored, bool) and isinstance(recomputed, (int, float)):
+        worst = abs(stored - recomputed) / max(abs(stored), 1e-12)
+    elif isinstance(stored, list) and isinstance(recomputed, list) and len(stored) == len(recomputed):
+        for a, b in zip(stored, recomputed):
+            worst = max(worst, compare(a, b, path))
+    return worst
+
+
+def unweighted_residuals(model, cfg, reynolds) -> dict:
+    width, lid = float(cfg.problem.width), float(cfg.problem.lid_velocity)
+    phy = engine.build_physics(cfg, reynolds, DEVICE)
+    m = cfg.evaluation.residual_grid
+    centres = (torch.arange(m, dtype=torch.float) + 0.5) / m * width - width / 2
+    cx, cy = torch.meshgrid(centres, centres, indexing="ij")
+    res = engine.residuals(model, phy, cx.reshape(-1), cy.reshape(-1))
+    scale = {"continuity": width / lid, "momentum_x": width / lid**2, "momentum_y": width / lid**2}
+    return {f"residual_rms_{k}": float(torch.sqrt(torch.mean(res[k].detach() ** 2)).item() * scale[k]) for k in engine.RESIDUALS}
+
+
+def checkpoint_diagnostics(model, cfg, reynolds, reference, loss_batches) -> tuple[dict, dict]:
+    width, lid = float(cfg.problem.width), float(cfg.problem.lid_velocity)
+    pred = g2.predict_grid(model, reference, 1, DEVICE)
+    f = g2.field_metrics(pred["u"], pred["v"], reference, width, lid)
+    x4, y4 = reference["x"][::4], reference["y"][::4]
+    cheap = llf.fit_lid_layer(x4, y4, pred["u"][::4, ::4], width, lid, profiles=False)
+    u_ll = llf.lid_layer_u(reference["x"], reference["y"], width, lid, cheap["delta_over_width"] * width, cheap["eps_over_width"] * width)
+    distance = float(np.sqrt(np.sum((pred["u"] - u_ll) ** 2 + pred["v"] ** 2) / np.sum(pred["u"] ** 2 + pred["v"] ** 2)))
+    loss = sampled_loss(model, cfg, reynolds, 4000, 2000, loss_batches, seed=3000)
+    row = {
+        "velocity_rel_l2": f["velocity_rel_l2"], "velocity_rel_l2_core": f["velocity_rel_l2_core"], "lid_layer_distance": distance,
+        "delta_over_width": cheap["delta_over_width"], "eps_over_width": cheap["eps_over_width"],
+        "psi_min_over_reference": f["psi_min_over_reference"], "vortex_x": f["vortex_centre"][0], "vortex_y": f["vortex_centre"][1],
+        "v_share_of_velocity_norm": f["v_share_of_velocity_norm"], "loss": loss["loss"], **{k: loss[k] for k in engine.LOSS_TERMS},
+        **unweighted_residuals(model, cfg, reynolds),
+        "no_slip_rms_error_without_corners": f["no_slip_rms_error_without_corners"],
+        "lid_u_rms_error_without_corners": f["lid_u_rms_error_without_corners"],
+    }
+    extra = {"field": f, "cheap_fit": cheap, "loss": loss, "pred": pred}
+    return row, extra
+
+
+def full_fit(pred, reference, width, lid) -> dict:
+    fit = llf.fit_lid_layer(reference["x"], reference["y"], pred["u"], width, lid)
+    u_ll = llf.lid_layer_u(reference["x"], reference["y"], width, lid, fit["delta_over_width"] * width, fit["eps_over_width"] * width)
+    distance = float(np.sqrt(np.sum((pred["u"] - u_ll) ** 2 + pred["v"] ** 2) / np.sum(pred["u"] ** 2 + pred["v"] ** 2)))
+    keep = {k: fit[k] for k in ("delta_over_width", "eps_over_width", "relative_residual_u", "converged", "starts_reaching_best", "identifiability")}
+    keep["delta_interval"] = fit["profiles"]["delta"]["interval_over_width"]
+    keep["eps_interval"] = fit["profiles"]["eps"]["interval_over_width"]
+    keep["distance"] = distance
+    return keep
+
+
+def principal_steps(steps: int) -> tuple[int, ...]:
+    """0, 1000, 2500 and 5000 for the pilot: the start, a fifth, half and the end."""
+    return (0, steps // 5, steps // 2, steps)
+
+
+def classify(traj: dict, rules_seen: dict, final: int = 5000) -> dict:
+    """The interpretation rules of section 2.4, applied as registered (``final`` is the last step)."""
+    def at(s, step, key):
+        return next(r[key] for r in traj[s] if r["step"] == step)
+
+    out = {}
+    if "reference" in traj:
+        e, psi = at("reference", final, "velocity_rel_l2"), at("reference", final, "psi_min_over_reference")
+        d0, d1 = at("reference", 0, "lid_layer_distance"), at("reference", final, "lid_layer_distance")
+        l0, l1 = at("reference", 0, "loss"), at("reference", final, "loss")
+        a = e <= 0.15 and psi >= 0.8
+        b = e >= 0.30 and d1 <= d0 / 2 and d1 < e and l1 < l0
+        out["reference"] = {"outcome": "A: stays accurate" if a else "B: moves to a lid layer" if b else "intermediate",
+                            "E_final": e, "Psi_final": psi, "D_initial": d0, "D_final": d1, "loss_initial": l0, "loss_final": l1}
+    if "lid_layer" in traj:
+        e, psi = at("lid_layer", final, "velocity_rel_l2"), at("lid_layer", final, "psi_min_over_reference")
+        d1 = at("lid_layer", final, "lid_layer_distance")
+        c = e <= 0.30 and psi >= 0.5
+        d = d1 <= 0.15 and e >= 0.6
+        out["lid_layer"] = {"outcome": "C: escapes" if c else "D: persists" if d else "intermediate",
+                            "E_final": e, "Psi_final": psi, "D_initial": at("lid_layer", 0, "lid_layer_distance"), "D_final": d1}
+    if "random" in traj:
+        out["random"] = {"E_final": at("random", final, "velocity_rel_l2"), "Psi_final": at("random", final, "psi_min_over_reference"),
+                         "D_final": at("random", final, "lid_layer_distance")}
+    reasons = [k for k, v in rules_seen.items() if v]
+    ref = out.get("reference", {}).get("outcome", "")
+    lid = out.get("lid_layer", {}).get("outcome", "")
+    if reasons:
+        reading = "E: inconclusive (" + ", ".join(reasons) + ")"
+    elif ref.startswith("A") and out.get("random", {}).get("E_final", 0) >= 0.6:
+        reading = "supports an optimisation or initialisation explanation (outcome A with a failed random start)"
+    elif ref.startswith("B"):
+        reading = "supports the loss-degeneracy hypothesis (outcome B)"
+    elif ref == "intermediate" and lid == "intermediate":
+        reading = "E: inconclusive (both B and C intermediate)"
+    else:
+        reading = "partial: see the outcome of each strategy"
+    out["reading"] = reading
+    return out
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--archives", type=Path, default=None, help="directory with g2-SHA256SUMS.txt and the g2-*.zip of the session")
+    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--loss-batches", type=int, default=25)
+    parser.add_argument("--out", type=Path, default=ROOT / "results" / "g2" / "pilot")
+    parser.add_argument("overrides", nargs="*")
+    args = parser.parse_args()
+    torch.set_num_threads(args.threads)
+    tick_all = time.perf_counter()
+    cfg = load_config("g2_pilot", ["device=cpu", *args.overrides])
+    (reynolds,), (seed,) = cfg.study.reynolds, cfg.study.seeds
+    reynolds, seed = int(reynolds), int(seed)
+    width, lid = float(cfg.problem.width), float(cfg.problem.lid_velocity)
+    nu = viscosity(reynolds, lid, width)
+    reference = engine.load_reference(cfg, reynolds, args.root)
+    base = args.root / cfg.output_dir / engine.run_name(reynolds, seed)
+    report = {"metadata": collect_metadata(DEVICE), "verification": {}, "gates": {}, "strategies": {}}
+    problems = {"gate failed": False, "run incomplete": False, "non-finite values": False}
+
+    if args.archives is not None:
+        sums = (args.archives / "g2-SHA256SUMS.txt").read_text().splitlines()
+        report["verification"]["archives"] = {line.split("  ")[1]: run_g2.sha256(args.archives / line.split("  ")[1]) == line.split("  ")[0]
+                                              for line in sums}
+    fields = {"x": reference["x"][::4], "y": reference["y"][::4], "y_full": reference["y"], "x_full": reference["x"],
+              "reference_u_centre": reference["u"][len(reference["x"]) // 2, :], "reference_v_centre": reference["v"][:, len(reference["y"]) // 2],
+              "reference_u": reference["u"][::4, ::4], "reference_v": reference["v"][::4, ::4]}
+    trajectories = {}
+    for strategy in g2.STRATEGIES:
+        init, cont = base / strategy / "init", base / strategy / "continuation"
+        if not init.exists():
+            continue
+        ver = {"init_manifest": run_g2.verified(init), "continuation_manifest": run_g2.verified(cont) if cont.exists() else None}
+        stored_gates = json.loads((init / "gates.json").read_text())
+        target = run_g2.target_for(strategy, cfg, reynolds, reference)
+        model, _ = g2.load_model_state(cfg, init / "init.pt", DEVICE)
+        passed, recomputed = g2.gate_report(model, strategy, cfg, reynolds, reference, target, DEVICE, full=True)
+        report["gates"][strategy] = {
+            "passed_gpu": stored_gates["passed"], "passed_cpu": passed, "checks_cpu": recomputed["checks"],
+            "worst_relative_difference_gpu_cpu": compare({k: stored_gates[k] for k in ("field", "derivatives", "target_rel_l2") if k in stored_gates},
+                                                         {k: recomputed[k] for k in ("field", "derivatives", "target_rel_l2") if k in recomputed}),
+            "cpu": {k: v for k, v in recomputed.items() if k != "checks"},
+        }
+        if strategy in ("reference", "lid_layer"):
+            report["gates"][strategy]["pretrain"] = json.loads((init / "pretrain.json").read_text())
+            problems["gate failed"] |= not (passed and stored_gates["passed"])
+        print(f"[gates] {strategy}: GPU {stored_gates['passed']} CPU {passed}", flush=True)
+        if not cont.exists():
+            problems["run incomplete"] = True
+            report["verification"][strategy] = ver
+            continue
+        info = json.loads((cont / "continuation.json").read_text())
+        with open(cont / "history.csv") as f:
+            history = list(csv.DictReader(f))
+        steps = sorted(int(p.stem[4:]) for p in (cont / "checkpoints").glob("step*.pt"))
+        first, _ = g2.load_model_state(cfg, cont / "checkpoints" / "step000000.pt", DEVICE)
+        same_start = all(torch.equal(a, b) for a, b in zip(first.state_dict().values(), model.state_dict().values()))
+        ver.update({"last_history_step": int(history[-1]["step"]), "checkpoint_steps": steps, "steps_expected": int(cfg.training.steps),
+                    "starts_from_init": same_start, "init_sha256_matches": info["init_sha256"] == run_g2.sha256(init / "init.pt"),
+                    "finite": all(math.isfinite(float(r["loss"])) for r in history)})
+        problems["run incomplete"] |= ver["last_history_step"] != cfg.training.steps or steps[-1] != cfg.training.steps or not same_start
+        problems["non-finite values"] |= not ver["finite"]
+        report["verification"][strategy] = ver
+        rows, principal = [], {}
+        for step in steps:
+            m, _ = g2.load_model_state(cfg, cont / "checkpoints" / f"step{step:06d}.pt", DEVICE)
+            row, extra = checkpoint_diagnostics(m, cfg, reynolds, reference, args.loss_batches)
+            rows.append({"strategy": strategy, "step": step, **row})
+            if step in principal_steps(int(cfg.training.steps)):
+                principal[step] = {"full_fit": full_fit(extra["pred"], reference, width, lid),
+                                   "derivatives_vs_reference": g2.derivative_metrics(m, g2.reference_target(reference, nu), nu, width, lid, DEVICE,
+                                                                                     int(cfg.g2.gates.derivative_stride), float(cfg.g2.gates.wall_margin))}
+            if step in (0, cfg.training.steps):
+                tag = "initial" if step == 0 else "final"
+                fields[f"{strategy}_{tag}_u"] = extra["pred"]["u"][::4, ::4].astype(np.float32)
+                fields[f"{strategy}_{tag}_v"] = extra["pred"]["v"][::4, ::4].astype(np.float32)
+                fields[f"{strategy}_{tag}_u_centre"] = extra["pred"]["u"][len(reference["x"]) // 2, :]
+                fields[f"{strategy}_{tag}_v_centre"] = extra["pred"]["v"][:, len(reference["y"]) // 2]
+            print(f"[{strategy}] step {step}: E {row['velocity_rel_l2']:.3f} D {row['lid_layer_distance']:.3f} psi {row['psi_min_over_reference']:.3f} "
+                  f"loss {row['loss']:.3e}", flush=True)
+        trajectories[strategy] = rows
+        cheap_check = {}
+        for step, p in principal.items():
+            row = next(r for r in rows if r["step"] == step)
+            cheap_check[step] = {"delta_relative_difference": abs(row["delta_over_width"] / p["full_fit"]["delta_over_width"] - 1),
+                                 "distance_difference": abs(row["lid_layer_distance"] - p["full_fit"]["distance"])}
+        cheap_ok = all(c["delta_relative_difference"] <= CHEAP_DELTA_TOLERANCE and c["distance_difference"] <= CHEAP_DISTANCE_TOLERANCE
+                       for c in cheap_check.values())
+        report["strategies"][strategy] = {"continuation": info, "principal": principal, "cheap_fit_check": cheap_check, "cheap_fit_accepted": cheap_ok,
+                                          "minibatch_history": {k: [float(r[k]) if r[k] not in ("", "None") else None for r in history]
+                                                                for k in ("step", "loss", *engine.LOSS_TERMS, "grad_norm", "velocity_rel_l2")}}
+    report["classification"] = classify(trajectories, problems, int(cfg.training.steps)) if all(s in trajectories for s in g2.STRATEGIES) else {
+        "reading": "E: inconclusive (" + ", ".join(k for k, v in problems.items() if v) + ")"}
+    report["problems"] = problems
+    report["seconds"] = time.perf_counter() - tick_all
+    args.out.mkdir(parents=True, exist_ok=True)
+    g2.write_record(args.out / "g2_pilot.json", report)
+    with open(args.out / "trajectories.csv", "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=TRAJECTORY_COLUMNS)
+        writer.writeheader()
+        for rows in trajectories.values():
+            writer.writerows(rows)
+    np.savez_compressed(args.out / "fields.npz", **fields)
+    print(json.dumps(report["classification"], indent=1, default=str))
+    print(f"{args.out} ({report['seconds'] / 60:.1f} min)")
+
+
+if __name__ == "__main__":
+    main()

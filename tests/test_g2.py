@@ -205,3 +205,36 @@ def test_lid_corner_mask_is_used_for_derivative_targets():
     mask = g2.derivative_mask(x, x, L, 0.02)
     assert not mask[0].any() and not mask[:, -1].any()
     assert mask.sum() == (llf.lid_corner_mask(x, x, L, 0.02)[1:-1, 1:-1]).sum()
+
+
+def _classify():
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    try:
+        import analyse_g2
+    finally:
+        sys.path.remove(str(REPO_ROOT / "scripts"))
+    return analyse_g2.classify
+
+
+def _traj(e0, e1, d0, d1, l0, l1, psi1):
+    return [{"step": 0, "velocity_rel_l2": e0, "lid_layer_distance": d0, "loss": l0, "psi_min_over_reference": 1.0},
+            {"step": 5000, "velocity_rel_l2": e1, "lid_layer_distance": d1, "loss": l1, "psi_min_over_reference": psi1}]
+
+
+@pytest.mark.parametrize("ref, lid, rand, reading", [
+    (_traj(0.03, 0.10, 0.8, 0.8, 1e-3, 5e-4, 0.9), _traj(0.8, 0.85, 0.02, 0.05, 1e-3, 1e-3, 0.0), _traj(1.0, 0.9, 0.5, 0.2, 1, 1e-2, 0.0),
+     "supports an optimisation"),
+    (_traj(0.03, 0.70, 0.8, 0.25, 1e-3, 5e-4, 0.1), _traj(0.8, 0.85, 0.02, 0.05, 1e-3, 1e-3, 0.0), _traj(1.0, 0.9, 0.5, 0.2, 1, 1e-2, 0.0),
+     "supports the loss-degeneracy"),
+    (_traj(0.03, 0.70, 0.8, 0.25, 1e-3, 2e-3, 0.1), _traj(0.8, 0.5, 0.02, 0.3, 1e-3, 1e-3, 0.3), _traj(1.0, 0.9, 0.5, 0.2, 1, 1e-2, 0.0),
+     "E: inconclusive (both"),
+])
+def test_interpretation_rules_as_registered(ref, lid, rand, reading):
+    out = _classify()({"reference": ref, "lid_layer": lid, "random": rand}, {"gate failed": False})
+    assert out["reading"].startswith(reading), out
+
+
+def test_any_problem_makes_the_reading_inconclusive():
+    t = _traj(0.03, 0.10, 0.8, 0.8, 1e-3, 5e-4, 0.9)
+    out = _classify()({"reference": t, "lid_layer": t, "random": t}, {"gate failed": True})
+    assert out["reading"].startswith("E: inconclusive (gate failed")
