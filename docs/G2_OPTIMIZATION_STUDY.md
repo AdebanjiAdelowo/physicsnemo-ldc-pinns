@@ -146,3 +146,8 @@ The notebook [`kaggle/run_g2.ipynb`](../kaggle/run_g2.ipynb) runs, in order:
 5. `--stage continuation` per strategy.
 
 It packs `g2-init.zip` and one `g2-<strategy>.zip` per continuation into `/kaggle/working`, with `g2-SHA256SUMS.txt`.
+
+## 4. Status
+
+**PENDING.** No G2 result exists yet. The pilot kernel `adebanjiadelowo/physicsnemo-ldc-pinns-g2-pilot-df6358b` (commit `df6358b`, `MODE = PILOT`, budget 3 GPU-hours) was pushed on 2026-11-28 at 16:22 UTC and pushed again at 20:26 UTC. It was still waiting in Kaggle's queue at 21:27 UTC, while another GPU session of the same account was in use. No GPU time has been spent on it. The infrastructure was tested on CPU only, including a smoke run of every stage. The notebook has not yet run on Kaggle.
+
