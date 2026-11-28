@@ -6,6 +6,7 @@ Scope: the mathematics, the numerics and the software of this repository at comm
 - [REFERENCE_SOLVER_VALIDATION.md](REFERENCE_SOLVER_VALIDATION.md): the finite-difference reference;
 - [EXPERIMENT_GAPS.md](EXPERIMENT_GAPS.md): what has not been run, with commands and resource estimates;
 - [FULL_BUDGET_STUDY.md](FULL_BUDGET_STUDY.md): the study at the upstream budget, run after this audit (see the [addendum](#addendum-the-study-at-the-upstream-budget)).
+- [LID_LAYER_STUDY.md](LID_LAYER_STUDY.md): the fit of the lid-layer family to every trained network, gap G7 (see the [second addendum](#addendum-the-trained-networks-and-the-lid-layer-family)).
 
 ## Classification
 
@@ -56,6 +57,9 @@ uv run python scripts/audit.py --runs-root <directory with official/ and local/ 
 | F19 | The lid-layer counterexample of F1 still matches or beats every trained network at Re = 100 and 400 at the upstream budget. | VERIFIED (addendum) |
 | F20 | The constant-field collapse of F2 recurs at the upstream budget. | Not reproduced: 0 of 9 runs (addendum) |
 | F21 | The Kaggle launcher ran on Kaggle as written. | INCORRECT (fixed): three environment and memory defects, found and fixed while running the study (addendum) |
+| F22 | At Re = 100 and 400 the trained networks are close to the lid-layer family: distance 0.13 to 0.28 to the closest member, against 0.66 to 1.08 to the reference, with the reference flow itself 0.72 to 0.80 from the family. | VERIFIED as a measurement (second addendum); not members of the family, and no cause is implied |
+| F23 | The lid-layer thickness $\delta$ is identifiable from each network's field. | VERIFIED for all 18 non-constant networks; the side-wall length $\varepsilon$ is below the grid resolution for 8 of them |
+| F24 | At Re = 400 a lid-layer field within 1% of each network's closest member has a loss 43 to 372 times lower than the network. | VERIFIED (second addendum) |
 
 ## F1. Low weighted loss with large physical error
 
@@ -313,3 +317,19 @@ Which one controls the outcome is UNVERIFIED (gaps G2, G3).
 3. On a 16 GB GPU the evaluation ran out of memory in the inference timing, because the residual graphs were still held. They are now freed, with no metric change.
 
 Defects 1 and 2 stopped sessions before training. Defect 3 occurred after the six Re = 100 and 400 runs had saved their checkpoints, which were then evaluated on CPU.
+
+## Addendum: the trained networks and the lid-layer family
+
+Added for gap G7. Full report: [LID_LAYER_STUDY.md](LID_LAYER_STUDY.md). Records: `results/audit/lid_layer_fits.json` and `.csv`. The sections above are unchanged.
+
+**Method.** For each of the 19 checkpoints (reduced study, upstream-budget study, the example at its own settings), $\delta$ and $\varepsilon$ of `diagnostics.LidLayer` were fitted to the network's $u$ on the 513-node reference grid by bounded least squares from 24 starting points. Profiles of the residual gave 1% intervals and identifiability labels. Controls: synthetic lid-layer fields with known parameters, recovered to $10^{-15}$ clean and within 0.7% under noise of $0.01U$; the reference solution of each Reynolds number; and a constant field. Every stored metric was recomputed first (largest difference $2.4 \times 10^{-5}$), and two complete runs gave identical results.
+
+**F22.** At Re = 100 and 400 all 11 non-constant networks are 0.13 to 0.28 from their closest lid-layer field over the cavity, 2.6 to 8.3 times closer than to the reference. Their vertical velocity carries 1% to 18% of the velocity norm (reference 57% to 66%). They are not lid-layer fields: 13% to 28% of $u$ is unexplained, and in the core (at least $0.1L$ from the walls) the family describes them badly (distance 0.71 to 1.74, one exception at 0.17). At Re = 10 the networks are as far from the family (0.41 to 0.48) as from the reference (0.35 to 0.51).
+
+**F23.** $\delta/L$ is 0.016 to 0.066 for the upstream-budget networks at Re = 100 and 400, and 0.021 to 0.20 for the reduced ones, against 0.076 and 0.090 for the reference. Its 1% intervals are within ±9%, and coarser grids or excluding the lid corners move it by at most 6.9%. $\varepsilon$ is resolved for 10 of the 18 fits; for the other 8 it is below one to two grid spacings. Under the pre-specified rule those 8 fits are not fully interpretable, and their $\varepsilon$ is not used.
+
+**F24.** On the same collocation points, each Re = 400 network's loss is 43 to 372 times that of a lid-layer field within 1% of its closest member. At Re = 100 it is 22 and 23 (reduced), 7.3 (upstream, no vortex), and 0.48 and 0.51 for the two upstream-budget networks with a weak vortex. This extends F12.
+
+**F2, revisited.** The collapsed network has $u = 0.3330\,U$ at every node. Its fit puts $\delta$ on the upper bound, like the constant-field control, and it is excluded from F22 to F24.
+
+**F16, revisited.** The networks end near a family of fields that the loss scores well (F1), but at Re = 400 they stay far above the loss of the member next to them. This is consistent with both weaknesses named in the first addendum and does not rank them. Whether training is drawn towards the family, or merely fails to leave it, is UNVERIFIED; G2 is designed to test it.

@@ -340,6 +340,22 @@ With three seeds the $t$ intervals are wide and describe these runs only.
 
 *Velocity error of each seed at the reduced budget (Apple MPS) and at the upstream budget (CUDA). The two budgets ran on different devices, so differences of about 0.03 or less are within device variation.*
 
+### Distance of the trained fields to the lid-layer family
+
+The lid-layer field of the audit, $u = U g(x) e^{-(L/2 - y)/\delta}$ with $v = p = 0$ (see [Interpretation](#interpretation)), was fitted to every trained network by bounded least squares over $\delta$ and the side-wall length $\varepsilon$, from 24 starting points, on the 513-node reference grid. Controls: synthetic fields with known parameters, the reference solution and a constant field. Full report: [docs/LID_LAYER_STUDY.md](docs/LID_LAYER_STUDY.md). Records: [`results/audit/lid_layer_fits.csv`](results/audit/lid_layer_fits.csv).
+
+| Re | Networks | Distance to the closest lid-layer field | Error against the reference | Fitted $\delta/L$ | Reference solution: distance, $\delta/L$ |
+|---|---|---|---|---|---|
+| 10 | 7 | 0.41 to 0.48 | 0.35 to 0.51 | 0.090 to 0.106 | 0.69, 0.075 |
+| 100 | 5 (one collapsed run excluded) | 0.21 to 0.25 | 0.66 to 0.84 | 0.021 to 0.066 | 0.72, 0.076 |
+| 400 | 6 | 0.13 to 0.28 | 0.86 to 1.08 | 0.016 to 0.20 | 0.80, 0.090 |
+
+Distances and errors are relative $L^2$ norms of the velocity vector over the cavity. $\delta$ is identified for every network that did not collapse. $\varepsilon$ is below the grid resolution for 8 of the 11 networks at $\mathrm{Re} = 100$ and $400$, and is not used for those.
+
+![Distance to the lid-layer family](figures/lid_layer_discrepancy.png)
+
+*Left: distance of each network to its closest lid-layer field, with the reference solution as control (dashed). Right: the same distance against the error of the network; below the diagonal a network is closer to the lid-layer field than to the reference. Hollow: the collapsed run.*
+
 ## Interpretation
 
 The statements below are about this network, this loss and this optimisation recipe, at the budgets that were run. They are not statements about PINNs in general. The first bullets describe the reduced study; the last ones the study at the upstream settings.
@@ -362,6 +378,7 @@ At the budget of the example (`configs/full.yaml`):
 - **The device matters at the level of a few percent.** The run at $\mathrm{Re} = 10$ with seed 0 has the settings of `official` and ends at 35.0% on CUDA against 38.3% on MPS. Differences of that size between the two budgets are not attributed to the budget.
 - **The lid-layer field still matches the trained networks.** At $\mathrm{Re} = 100$ the two best networks have a validation loss 1.05 and 1.32 times that of the lid-layer field, which has no recirculation, for velocity errors of 67% and 66% against 75%. At $\mathrm{Re} = 400$ the trained networks are 59 to 181 times above it. At $\mathrm{Re} = 10$ two of three networks are 16 to 27 times below it.
 - **Two weaknesses, not ranked.** At $\mathrm{Re} = 100$ the loss does not separate fields with and without recirculation at the values reached. At $\mathrm{Re} = 400$ the optimiser stops far above a loss that a two-parameter field attains, with 96% or more of the loss in the boundary terms. Which of the two controls the outcome, and which change of the recipe would remove it, has not been tested.
+- **The networks are close to the lid-layer family, but not members of it.** At $\mathrm{Re} = 100$ and $400$ every network that did not collapse is 2.6 to 8.3 times closer to its closest lid-layer field than to the reference, while the reference flow is 0.72 to 0.80 from the family. The networks carry 1% to 18% of their velocity in $v$, against 57% to 66% in the reference. They are not lid-layer fields: 13% to 28% of $u$ remains unexplained, and the slow motion in the central part of the cavity matches neither the family nor the reference. At $\mathrm{Re} = 400$ each network's loss is 43 to 372 times that of a lid-layer field next to it. These are measurements of where training ends; they do not show why it ends there.
 - **No collapse.** None of the nine networks has a saturated hidden layer, and no training record has vanishing residuals. The collapse of the reduced study is not reproduced, which does not rule it out at this budget: zero events in nine runs is consistent with a per-run probability of up to 0.28.
 
 ## Limitations
@@ -378,7 +395,7 @@ At the budget of the example (`configs/full.yaml`):
 
 ## Independent audit
 
-[`docs/SCIENTIFIC_AUDIT.md`](docs/SCIENTIFIC_AUDIT.md) checks the equations, the agreement with the upstream example ([`docs/UPSTREAM_COMPARISON.md`](docs/UPSTREAM_COMPARISON.md)), the reference solver ([`docs/REFERENCE_SOLVER_VALIDATION.md`](docs/REFERENCE_SOLVER_VALIDATION.md)) and every reported number, and lists what has not been run ([`docs/EXPERIMENT_GAPS.md`](docs/EXPERIMENT_GAPS.md)). Every stored metric of the ten runs was recomputed on CPU from the checkpoints against reference solutions solved again from scratch: the largest relative difference is $2.4 \times 10^{-5}$, and the references are bitwise identical. `scripts/audit.py` repeats this and writes [`results/audit/audit.json`](results/audit/audit.json).
+[`docs/SCIENTIFIC_AUDIT.md`](docs/SCIENTIFIC_AUDIT.md) checks the equations, the agreement with the upstream example ([`docs/UPSTREAM_COMPARISON.md`](docs/UPSTREAM_COMPARISON.md)), the reference solver ([`docs/REFERENCE_SOLVER_VALIDATION.md`](docs/REFERENCE_SOLVER_VALIDATION.md)) and every reported number, and lists what has not been run ([`docs/EXPERIMENT_GAPS.md`](docs/EXPERIMENT_GAPS.md)). Every stored metric of the ten runs was recomputed on CPU from the checkpoints against reference solutions solved again from scratch: the largest relative difference is $2.4 \times 10^{-5}$, and the references are bitwise identical. `scripts/audit.py` repeats this and writes [`results/audit/audit.json`](results/audit/audit.json). [`docs/LID_LAYER_STUDY.md`](docs/LID_LAYER_STUDY.md) fits the audit's lid-layer field to all 19 trained networks.
 
 The audit adds metrics that do not depend on the two lid corners, where the boundary velocity is discontinuous: the velocity error without the nodes within $0.02 L$, $0.05 L$ or $0.1 L$ of a corner, with trapezoidal weights, and boundary errors that leave out the two corner nodes. The stored `lid_u_rms_error` and `no_slip_rms_error` count those nodes as both lid and wall. The corners change no velocity error by more than 1.2 percentage points.
 
@@ -390,18 +407,21 @@ The audit adds metrics that do not depend on the two lid corners, where the boun
 - The study at the upstream settings ran from clean checkouts of `3ab0cca` and `36c76aa` (identical training code) in the environment of `uv.lock`; `results/full/sessions/` holds each session's metadata, GPU description and package list. The three runs evaluated on the GPU agree with the CPU evaluation to $5.5 \times 10^{-8}$ relative. `results/full/analysis.json` records the SHA-256 of every checkpoint and of the resolved configuration, which is identical for all sessions.
 - The `study_metadata.json` files of `local` and `official` were written after the studies had started and say so in `metadata_note`: the studies were launched with `--resume`, which at that commit did not write the record. Commit, environment and configuration are those of the runs; `timestamp_utc` is the time of writing. `--resume` now writes the record when none exists.
 - Reference solutions are cached under `data/` with a key that covers the Reynolds number, the grid, the cavity size, the lid speed and a solver version. `data/`, `runs/` and checkpoints are not tracked.
-- 57 tests cover the configurations, the equality of the loss with the upstream expression, the residuals against an analytic field, the reference solver, an end-to-end study, the Kaggle launcher and the properties of the loss established by the audit.
+- The lid-layer fits (`scripts/fit_lid_layer.py`, CPU, about 30 minutes) were run twice, with identical results; `scripts/plot_lid_layer.py` draws their figures from the records alone.
+- 78 tests cover the configurations, the equality of the loss with the upstream expression, the residuals against an analytic field, the reference solver, an end-to-end study, the Kaggle launcher, the properties of the loss established by the audit, and the lid-layer fit (parameter recovery from synthetic fields, the Jacobian, the controls and the consistency of its records).
 
 Repository layout:
 
 ```text
 configs/          official.yaml (upstream values), smoke.yaml, local.yaml, full.yaml
-src/pinn_cavity/  config, equations, engine, study, reference, plotting, provenance, diagnostics
-scripts/          train.py, evaluate.py, plot_results.py, results.py, verify_reference.py, audit.py, analyse_full.py
-tests/            configuration, loss and residuals, reference solver, end-to-end study, notebook, audit
+src/pinn_cavity/  config, equations, engine, study, reference, plotting, provenance, diagnostics, lid_layer_fit
+scripts/          train.py, evaluate.py, plot_results.py, results.py, verify_reference.py, audit.py, analyse_full.py,
+                  fit_lid_layer.py, plot_lid_layer.py
+tests/            configuration, loss and residuals, reference solver, end-to-end study, notebook, audit, lid-layer fit
 kaggle/           run_cuda.ipynb, prepare_kernel.py
-docs/             scientific audit, upstream comparison, reference validation, experiment gaps, study at the upstream budget
-results/          tracked summaries and records; results/audit/ holds the audit recomputation
+docs/             scientific audit, upstream comparison, reference validation, experiment gaps, study at the upstream budget,
+                  lid-layer study
+results/          tracked summaries and records; results/audit/ holds the audit recomputation and the lid-layer fits
 figures/          tracked figures
 ```
 

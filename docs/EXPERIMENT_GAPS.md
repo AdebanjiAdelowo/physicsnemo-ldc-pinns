@@ -2,7 +2,7 @@
 
 What the evidence in this repository does not yet cover, ordered by how much each gap limits the conclusions. Findings F1 to F17 refer to [SCIENTIFIC_AUDIT.md](SCIENTIFIC_AUDIT.md).
 
-Status: **DONE** means run and reported. **PENDING** means fully specified, with commands that exist in this repository. **NOT IMPLEMENTED** means a design only, with no code. G1 has been run ([FULL_BUDGET_STUDY.md](FULL_BUDGET_STUDY.md)); none of the others has.
+Status: **DONE** means run and reported. **PENDING** means fully specified, with commands that exist in this repository. **NOT IMPLEMENTED** means a design only, with no code. G1 ([FULL_BUDGET_STUDY.md](FULL_BUDGET_STUDY.md)) and G7 ([LID_LAYER_STUDY.md](LID_LAYER_STUDY.md)) have been run; none of the others has.
 
 ## Budgets that must not be conflated
 
@@ -151,7 +151,10 @@ At Re = 10 and 400 the reference is checked by grid convergence and by its agree
 
 The network errors are at least 60 times the estimated reference error, so this gap cannot change any conclusion. It matters only if the network errors fall below a few percent.
 
-## G7. Is the trained field a lid layer: DONE for `full`, PENDING for `local`
+## G7. Is the trained field a lid layer: DONE
+
+**Outcome.** All 19 checkpoints (9 reduced, 9 upstream budget, the example at its own settings) were fitted on CPU, with bounded least squares over $(\delta, \varepsilon)$ from 24 starts, profile intervals, synthetic, reference and constant-field controls, and grid and lid-corner sensitivity. Report: [LID_LAYER_STUDY.md](LID_LAYER_STUDY.md); records: `results/audit/lid_layer_fits.json` and `.csv`. At Re = 100 and 400 every non-collapsed network is 0.13 to 0.28 from its closest lid-layer field, against 0.66 to 1.08 from the reference, while the reference flow itself is 0.72 to 0.80 from the family. The networks are not members of the family: 13% to 28% of $u$ remains, and the core is not described. $\delta$ is identified in all 18 non-constant fits; $\varepsilon$ is below the grid resolution in 8. The fit measures similarity only and does not establish why training ends there (that is G2). The text below is the original plan, with the first grid-search result.
+
 
 For the upstream-budget networks, `scripts/analyse_full.py` finds the closest lid-layer field on a $16 \times 8$ grid of $(\delta, \varepsilon)$: relative distance 0.21 to 0.30 at Re = 100 and 400 ($\delta = 0.015L$ to $0.056L$), and at least 0.46 at Re = 10 (`results/full/analysis.json`, `nearest_lid_layer`). The higher-Re networks are closer to the lid-layer family than to the reference (errors 0.66 to 0.90), but not equal to any member of it. The reduced-study networks have not been analysed this way.
 
@@ -174,6 +177,6 @@ The recipe keeps the last iterate. `full/re0010_seed2` ends on a loss spike (err
 ## Order of work
 
 1. G1: done and verified.
-2. G7 and G2: decide between an optimisation failure and loss degeneracy.
+2. G7: done. G2: decide between an optimisation failure and loss degeneracy.
 3. G3 (A1, A2 first): tests the cause, after approval of the methodological change.
 4. G4, G5, G6: strengthen secondary points.
