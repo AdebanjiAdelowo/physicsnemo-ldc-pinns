@@ -1,0 +1,73 @@
+# G2 pilot: does the PINN loss keep an accurate network accurate, and can it leave a lid layer?
+#
+# The continuation is the reduced-budget study (configs/local.yaml): the upstream network, loss,
+# optimiser and schedule, 5000 steps, 1000 interior and 500 boundary points per step. Only the
+# device, the Reynolds number, the seed and the initial weights are set here. Everything under
+# `g2` was fixed before any G2 run (docs/G2_OPTIMIZATION_STUDY.md, section 2).
+defaults:
+  - local
+  - _self_
+
+name: g2_pilot
+device: cuda
+
+study:
+  reynolds: [400]
+  seeds: [0]
+
+g2:
+  strategies: [reference, lid_layer, random]   # executed in this order; continuation only after both gates pass
+
+  # strategy C target: medians over the G7 fits at this Reynolds number
+  # (g2.select_lid_layer_target on results/audit/lid_layer_fits.json); the run checks these values
+  lid_layer_target:
+    delta_over_width: 0.026403609842839963
+    eps_over_width: 0.003003794739061477
+
+  pretrain:
+    max_steps: 40000
+    check_every: 5000          # gates are evaluated every check_every steps; pretraining stops at the first pass
+    points: 8192               # reference-grid nodes per step (velocity), and as many interior nodes (gradient, pressure)
+    lr: 1.0e-3
+    lr_final: 1.0e-5           # exponential decay from lr to lr_final over max_steps
+    weight_gradient: 1.0
+    weight_pressure: 1.0
+    corner_exclusion: 0.02     # gradient and pressure targets leave out nodes within 0.02 L of a lid corner
+    log_every: 100
+
+  continuation:
+    collocation_seed_offset: 0 # all RNGs are re-seeded with seed + offset before step 1, for every strategy
+    log_every: 50
+    error_every: 250
+    dense_every: 250           # model-only checkpoints every 250 steps up to dense_until, then every sparse_every
+    dense_until: 1000
+    sparse_every: 500
+    full_state_steps: [0, 2500, 5000]   # model, optimiser, scheduler and RNG states
+
+  gates:
+    derivative_stride: 2       # derivative gates on every 2nd node of the 513-node grid ...
+    wall_margin: 0.05          # ... at least 0.05 L from every wall
+    loss_batches: 25
+    reference:
+      velocity_rel_l2: 0.05
+      velocity_rel_l2_core: 0.05
+      centreline_rms: 0.02             # in units of U, both centrelines
+      psi_min_ratio_tolerance: 0.05    # |psi_min / psi_min_ref - 1|
+      vortex_centre_distance: 0.02     # in units of L
+      no_slip_rms: 0.02                # without the lid-corner nodes, in units of U
+      lid_rms: 0.05
+      gradient_rel_l2: 0.10            # (u_x, u_y, v_x, v_y) against central differences of the reference
+      continuity_ratio: 0.05           # RMS div over RMS |grad u| of the reference
+      momentum_ratio: 0.10             # RMS momentum residual over RMS of (u.grad)u - nu lap u, both of the network
+      pressure_gradient_rel_l2: 0.15   # grad p against -(u.grad)u + nu lap u of the reference
+    lid_layer:
+      target_rel_l2: 0.05              # velocity vector against the analytic target
+      delta_tolerance: 0.10            # G7 fit of the initialised network: |delta / delta_target - 1|
+      v_share: 0.02                    # |v| / |(u, v)|
+      psi_min_ratio: 0.02              # |psi_min / psi_min_ref|: no recirculation
+
+  budget:
+    gpu_hours: 3.0                     # the whole session, including setup, tests, probes, pretraining, continuation, packaging
+    probe_pretrain_steps: 200
+    probe_continuation_steps: 200
+    overhead_hours: 0.35               # setup, tests, smoke run, references, gate checks, packaging (G1 measured 0.1-0.16 h without gates)
