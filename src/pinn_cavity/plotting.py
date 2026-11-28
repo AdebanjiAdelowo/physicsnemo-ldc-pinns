@@ -105,6 +105,38 @@ def plot_error_vs_reynolds(study: dict, path: Path) -> None:
     plt.close(fig)
 
 
+def plot_budget_comparison(reduced: dict, full: dict, path: Path) -> None:
+    """Compare paired seeds at the two budgets on a shared error axis."""
+    baseline = {(r["reynolds"], r["seed"]): r["velocity_rel_l2"] for r in reduced["summary"]["runs"]}
+    upstream = {(r["reynolds"], r["seed"]): r["velocity_rel_l2"] for r in full["summary"]["runs"]}
+    if baseline.keys() != upstream.keys():
+        raise ValueError("Budget comparison requires the same Reynolds numbers and seeds.")
+    reynolds = sorted({re for re, _ in upstream})
+    seeds = sorted({seed for _, seed in upstream})
+    fig, axes = plt.subplots(1, len(reynolds), figsize=(9.6, 3.9), sharey=True, squeeze=False)
+    markers = ("o", "s", "^")
+    for ax, re in zip(axes[0], reynolds):
+        for i, seed in enumerate(seeds):
+            pair = (re, seed)
+            if pair in upstream:
+                ax.plot(
+                    [0, 1], [baseline[pair], upstream[pair]], color=RE_RAMP[i % len(RE_RAMP)],
+                    marker=markers[i % len(markers)], label=f"Seed {seed}",
+                )
+        ax.set_title(f"Re = {re}")
+        ax.set_xticks([0, 1], ["Reduced\n(MPS)", "Upstream\n(CUDA)"])
+        ax.set_xlim(-0.28, 1.28)
+        ax.grid(axis="x", visible=False)
+    # set once after plotting: the axes share y, and a per-axis limit freezes the first panel's range
+    axes[0, 0].set_ylim(0, 1.08 * max(*baseline.values(), *upstream.values()))
+    axes[0, 0].set_ylabel(r"Relative $L^2$ velocity error")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncols=len(seeds))
+    fig.tight_layout(rect=(0, 0, 1, 0.91))
+    fig.savefig(path)
+    plt.close(fig)
+
+
 def plot_fields(study: dict, path: Path) -> None:
     """Reference speed, predicted speed and error of the first seed, one row per Reynolds number."""
     f = study["fields"]
