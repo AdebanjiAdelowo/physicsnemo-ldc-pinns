@@ -149,5 +149,30 @@ It packs `g2-init.zip` and one `g2-<strategy>.zip` per continuation into `/kaggl
 
 ## 4. Status
 
-**PENDING.** No G2 result exists yet. The pilot kernel `adebanjiadelowo/physicsnemo-ldc-pinns-g2-pilot-df6358b` (commit `df6358b`, `MODE = PILOT`, budget 3 GPU-hours) was pushed on 2026-11-28 at 16:22 UTC and pushed again at 20:26 UTC. It was still waiting in Kaggle's queue at 21:27 UTC, while another GPU session of the same account was in use. No GPU time has been spent on it. The infrastructure was tested on CPU only, including a smoke run of every stage. The notebook has not yet run on Kaggle.
+**PENDING: the pilot was refused by its own budget check.** No G2 result exists.
+
+The kernel `adebanjiadelowo/physicsnemo-ldc-pinns-g2-pilot-df6358b` (commit `df6358b`, `MODE = PILOT`, budget 3 GPU-hours) started on 2026-11-28 at about 21:59 UTC on a Kaggle session with two Tesla T4s, and ran for 0.13 h. In that session:
+
+- the test suite of `df6358b` passed (96 tests);
+- the CUDA smoke run of every stage completed;
+- the probe measured the step times below and projected the worst case at 3.95 h, above the budget. The notebook therefore started neither the pretraining nor any continuation, as pre-registered (section 2.5).
+
+Probe on one Tesla T4 (`results/g2/pilot/probe_kaggle_df6358b.json`, SHA-256 `e45cc179…9190`):
+
+| Quantity | Measured |
+|---|---|
+| Pretraining, reference target | 141.3 ms/step, peak 2173 MB |
+| Pretraining, lid-layer target | 148.6 ms/step, peak 2183 MB |
+| Gate check every 5000 steps, reference / lid layer | 1.3 s / 2.0 s |
+| Full gate report, reference / lid layer | 3.9 s / 43.3 s |
+| Continuation (the loop of the example) | 74.0 ms/step, peak 919 MB |
+
+| Projection | Hours |
+|---|---|
+| Pretraining, both targets to the 40 000-step limit | 3.24 |
+| Three continuations of 5000 steps | 0.35 |
+| Overhead (pre-registered allowance) | 0.35 |
+| **Worst case** | **3.95** |
+
+The worst case is set almost entirely by the pre-registered pretraining limit. Pretraining stops at the first gate check that passes, so the actual cost may be lower, but that is not known before the run. Running the pilot needs either more GPU time or an amendment to the pre-registration, made and committed before any further run.
 
