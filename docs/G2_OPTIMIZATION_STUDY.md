@@ -174,5 +174,7 @@ Probe on one Tesla T4 (`results/g2/pilot/probe_kaggle_df6358b.json`, SHA-256 `e4
 | Overhead (pre-registered allowance) | 0.35 |
 | **Worst case** | **3.95** |
 
+A second session (kernel version 3, same commit, budget raised to 4.0 h with approval) started on 2026-11-29 at 20:28 UTC and ran for 0.17 h. The tests (96) and the smoke run passed again. Its T4 was slower: 148.9 ms/step (reference) and 164.0 ms/step (lid layer) for pretraining, 80.3 ms/step for the continuation (`results/g2/pilot/probe_kaggle_df6358b_v3.json`, SHA-256 `b59809ef…eb1b`). The worst case rose to 4.23 h. Without the overhead allowance it needed 3.88 h, with 3.83 h left, so the pilot was again not started. Step times therefore vary by about 5% to 10% between T4 sessions, which a budget has to allow for.
+
 The worst case is set almost entirely by the pre-registered pretraining limit. Pretraining stops at the first gate check that passes, so the actual cost may be lower, but that is not known before the run. Running the pilot needs either more GPU time or an amendment to the pre-registration, made and committed before any further run.
 
