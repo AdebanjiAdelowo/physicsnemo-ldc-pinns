@@ -187,6 +187,16 @@ def supervised_loss(model, sampler: TargetSampler, n: int, generator: torch.Gene
     return {"velocity": velocity, "gradient": gradient, "pressure": pressure, "loss": velocity + w_grad * gradient + w_pres * pressure}
 
 
+def lr_decay_per_step(p) -> float:
+    """Per-step factor of the pretraining learning rate: ``lr`` to ``lr_final`` over ``decay_steps``.
+
+    ``decay_steps`` defaults to ``max_steps``. Setting it apart from ``max_steps`` truncates the schedule
+    without changing it (amendment 1 of the G2 pilot).
+    """
+    span = int(p.get("decay_steps", None) or p.max_steps)
+    return (float(p.lr_final) / float(p.lr)) ** (1 / max(span, 1))
+
+
 def pretrain(cfg: DictConfig, model, target: dict, device: torch.device, run_dir: Path, seed: int, steps: int | None = None,
              gate_fn=None) -> dict:
     """Supervised training of ``model`` on ``target``. With ``gate_fn``, stops at the first check that passes.
@@ -200,7 +210,7 @@ def pretrain(cfg: DictConfig, model, target: dict, device: torch.device, run_dir
     sampler = TargetSampler(target, width, float(p.corner_exclusion), device)
     generator = torch.Generator(device=device).manual_seed(seed + 1000)
     optimizer = Adam(model.parameters(), lr=float(p.lr))
-    decay = (float(p.lr_final) / float(p.lr)) ** (1 / max(int(p.max_steps), 1))
+    decay = lr_decay_per_step(p)
     scheduler = lr_scheduler.LambdaLR(optimizer, lr_lambda=lambda s: decay**s)
     history, checks = [], []
     if device.type == "cuda":

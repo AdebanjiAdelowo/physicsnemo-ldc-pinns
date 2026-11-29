@@ -25,11 +25,12 @@ g2:
     eps_over_width: 0.003003794739061477
 
   pretrain:
-    max_steps: 40000
+    max_steps: 30000           # amendment 1 (2026-11-29): was 40000; see docs/G2_OPTIMIZATION_STUDY.md section 2.6
+    decay_steps: 40000         # the learning rate decays from lr to lr_final over decay_steps, as pre-registered
     check_every: 5000          # gates are evaluated every check_every steps; pretraining stops at the first pass
     points: 8192               # reference-grid nodes per step (velocity), and as many interior nodes (gradient, pressure)
     lr: 1.0e-3
-    lr_final: 1.0e-5           # exponential decay from lr to lr_final over max_steps
+    lr_final: 1.0e-5           # reached at decay_steps (lr_final at step 30000: 3.16e-5)
     weight_gradient: 1.0
     weight_pressure: 1.0
     corner_exclusion: 0.02     # gradient and pressure targets leave out nodes within 0.02 L of a lid corner

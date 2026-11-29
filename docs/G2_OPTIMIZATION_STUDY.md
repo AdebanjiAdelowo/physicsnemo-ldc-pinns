@@ -126,6 +126,16 @@ With one seed, every reading is at most SUPPORTED BUT LIMITED.
 
 At most 3 GPU-hours for the session, including setup, tests, the probe, pretraining, continuation, evaluation and packaging. The notebook measures the step times first. If the worst case (both pretrainings to 40 000 steps, three continuations, 0.35 h overhead) does not fit, it starts nothing. Before each continuation it checks again that the measured time of one run fits the remaining budget. Nothing is shortened to fit.
 
+### 2.6 Amendment 1 (2026-11-29, before any pretraining or continuation)
+
+Two Kaggle sessions refused the pilot because the worst case of section 2.5 exceeded the budget (section 4). The worst case is set by pretraining both targets to the 40 000-step limit. With approval, the limit is lowered:
+
+- `g2.pretrain.max_steps`: 40 000 → **30 000**. Gates are still checked every 5000 steps, now at most six times.
+- New `g2.pretrain.decay_steps: 40000`. The learning rate keeps the pre-registered per-step decay ($10^{-3}$ to $10^{-5}$ over 40 000 steps) and reaches $3.16 \times 10^{-5}$ at step 30 000. Up to step 30 000, pretraining is therefore identical to the original plan, and the amendment only moves the last check from step 40 000 to step 30 000 (tested).
+- Budget: at most 4.2 GPU-hours in total, approved, including the two refused sessions. The new session gets 3.7 h. The worst case on the slower of the two measured T4s is 3.36 h.
+
+Everything else in sections 1 and 2 is unchanged: gates, thresholds, target, continuation, diagnostics and interpretation rules. A start that does not pass its gates by step 30 000 is a gate failure (section 2.2). It is not evidence about the loss, and it means the pilot cannot say whether pretraining to 40 000 steps would have passed.
+
 ## 3. Running it
 
 ```bash

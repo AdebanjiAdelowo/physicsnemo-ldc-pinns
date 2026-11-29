@@ -157,6 +157,15 @@ def test_pretraining_stops_at_the_first_passing_check(setup, tmp_path):
     assert calls == [30] and info["passed_at"] == 30 and info["steps"] == 30
 
 
+def test_amendment_truncates_the_pre_registered_pretraining_schedule():
+    cfg = load_config("g2_pilot")
+    p = cfg.g2.pretrain
+    assert int(p.max_steps) == 30000 and int(p.decay_steps) == 40000
+    original = OmegaConf.create({"lr": p.lr, "lr_final": p.lr_final, "max_steps": 40000})
+    assert g2.lr_decay_per_step(p) == g2.lr_decay_per_step(original)
+    assert abs(float(p.lr) * g2.lr_decay_per_step(p) ** 40000 - float(p.lr_final)) < 1e-12
+
+
 def test_gates_fail_for_an_untrained_network_and_pass_for_an_exact_target(setup):
     cfg, reference, _ = setup
     torch.manual_seed(0)
