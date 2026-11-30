@@ -500,9 +500,22 @@ def save_state(path: Path, model, optimizer=None, scheduler=None, step: int = 0,
     torch.save(blob, path)
 
 
+def _safe_globals() -> list:
+    """NumPy types of the saved RNG state: the only non-tensor objects that ``weights_only`` loading must accept."""
+    from numpy._core import multiarray
+
+    return [multiarray._reconstruct, np.ndarray, np.dtype, *{type(np.dtype(t)) for t in ("uint32", "float64", "int64", "int32")}]
+
+
+def load_checkpoint(path: Path, device: torch.device) -> dict:
+    """``torch.load`` with ``weights_only=True``: tensors, containers, numbers and NumPy arrays only, no arbitrary objects."""
+    with torch.serialization.safe_globals(_safe_globals()):
+        return torch.load(path, map_location=device, weights_only=True)
+
+
 def load_model_state(cfg: DictConfig, path: Path, device: torch.device):
     model = engine.build_model(cfg).to(device)
-    blob = torch.load(path, map_location=device, weights_only=False)
+    blob = load_checkpoint(path, device)
     model.load_state_dict(blob["model"])
     model.eval()
     return model, blob

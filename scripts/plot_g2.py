@@ -16,8 +16,8 @@ STYLE = {"random": ("#52514e", "o", "A: random start"), "reference": ("#1c5cab",
 ORDER = ("random", "reference", "lid_layer")
 
 
-def load(records_dir: Path):
-    report = json.loads((records_dir / "g2_pilot.json").read_text())
+def load(records_dir: Path, report_name: str = "g2_pilot.json"):
+    report = json.loads((records_dir / report_name).read_text())
     with open(records_dir / "trajectories.csv") as f:
         rows = list(csv.DictReader(f))
     traj = {}
@@ -136,10 +136,10 @@ def plot_momentum(report: dict, path: Path) -> None:
     plt.close(fig)
 
 
-def plot_all(records_dir: Path, out: Path) -> list[Path]:
-    report, traj, fields = load(records_dir)
+def plot_all(records_dir: Path, out: Path, name: str = "g2_pilot") -> list[Path]:
+    report, traj, fields = load(records_dir, f"{name}.json")
     out.mkdir(parents=True, exist_ok=True)
-    paths = {k: out / f"g2_pilot_{k}.png" for k in ("trajectories", "loss_terms", "fields", "centrelines", "momentum")}
+    paths = {k: out / f"{name}_{k}.png" for k in ("trajectories", "loss_terms", "fields", "centrelines", "momentum")}
     plot_trajectories(traj, report, paths["trajectories"])
     plot_loss_terms(report, paths["loss_terms"])
     plot_fields(fields, report, paths["fields"])
@@ -152,8 +152,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--records", type=Path, default=ROOT / "results" / "g2" / "pilot")
     parser.add_argument("--out", type=Path, default=ROOT / "figures")
+    parser.add_argument("--name", default="g2_pilot", choices=("g2_pilot", "g2_r1"), help="report name and figure prefix")
     args = parser.parse_args()
-    for p in plot_all(args.records, args.out):
+    for p in plot_all(args.records, args.out, args.name):
         print(p)
 
 

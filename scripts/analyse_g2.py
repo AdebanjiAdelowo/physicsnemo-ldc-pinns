@@ -8,7 +8,8 @@
 4. runs the full G7 fit at the principal checkpoints and checks the cheap fit against it;
 5. applies the interpretation rules of section 2.4.
 
-Writes ``results/g2/pilot/g2_pilot.json``, ``trajectories.csv`` and ``fields.npz``.
+Writes ``results/g2/pilot/g2_pilot.json``, ``trajectories.csv`` and ``fields.npz``; for G2-R1
+(``--config g2_r1 --out results/g2/r1``) the report is ``g2_r1.json``.
 """
 
 import argparse
@@ -151,6 +152,8 @@ def classify(traj: dict, rules_seen: dict, final: int = 5000) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--config", default="g2_pilot", choices=("g2_pilot", "g2_r1"))
+    parser.add_argument("--sums", default=None, help="checksum file of the archives (default: g2-SHA256SUMS.txt, or g2r1-SHA256SUMS.txt for g2_r1)")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--archives", type=Path, default=None, help="directory with g2-SHA256SUMS.txt and the g2-*.zip of the session")
     parser.add_argument("--threads", type=int, default=4)
@@ -160,7 +163,7 @@ def main() -> None:
     args = parser.parse_args()
     torch.set_num_threads(args.threads)
     tick_all = time.perf_counter()
-    cfg = load_config("g2_pilot", ["device=cpu", *args.overrides])
+    cfg = load_config(args.config, ["device=cpu", *args.overrides])
     (reynolds,), (seed,) = cfg.study.reynolds, cfg.study.seeds
     reynolds, seed = int(reynolds), int(seed)
     width, lid = float(cfg.problem.width), float(cfg.problem.lid_velocity)
@@ -171,7 +174,8 @@ def main() -> None:
     problems = {"gate failed": False, "run incomplete": False, "non-finite values": False}
 
     if args.archives is not None:
-        sums = (args.archives / "g2-SHA256SUMS.txt").read_text().splitlines()
+        sums_name = args.sums or ("g2r1-SHA256SUMS.txt" if args.config == "g2_r1" else "g2-SHA256SUMS.txt")
+        sums = (args.archives / sums_name).read_text().splitlines()
         report["verification"]["archives"] = {line.split("  ")[1]: run_g2.sha256(args.archives / line.split("  ")[1]) == line.split("  ")[0]
                                               for line in sums}
     fields = {"x": reference["x"][::4], "y": reference["y"][::4], "y_full": reference["y"], "x_full": reference["x"],
@@ -246,7 +250,7 @@ def main() -> None:
     report["problems"] = problems
     report["seconds"] = time.perf_counter() - tick_all
     args.out.mkdir(parents=True, exist_ok=True)
-    g2.write_record(args.out / "g2_pilot.json", report)
+    g2.write_record(args.out / f"{args.config}.json", report)
     with open(args.out / "trajectories.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=TRAJECTORY_COLUMNS)
         writer.writeheader()
