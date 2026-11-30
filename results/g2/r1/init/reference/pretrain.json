@@ -1,0 +1,287 @@
+{
+  "steps": 30000,
+  "max_steps": 30000,
+  "passed_at": null,
+  "seconds": 4669.8094578420005,
+  "gate_check_seconds": 8.075856981000015,
+  "seconds_per_step": 0.1553911200287,
+  "peak_memory_mb": 11603.154296875,
+  "checks": [
+    {
+      "step": 5000,
+      "passed": false,
+      "checks": {
+        "velocity_rel_l2": false,
+        "velocity_rel_l2_core": false,
+        "centreline_rms": false,
+        "psi_min_ratio": true,
+        "vortex_centre": true,
+        "no_slip": false,
+        "lid": false,
+        "gradient": true,
+        "continuity": true,
+        "momentum": false,
+        "pressure_gradient": true
+      },
+      "field": {
+        "velocity_rel_l2": 0.10868781233729066,
+        "velocity_rel_l2_core": 0.09578985365331222,
+        "centreline_u_rms_error": 0.007808075412738073,
+        "centreline_v_rms_error": 0.02594507647210076,
+        "psi_min_over_reference": 0.9763917481558831,
+        "vortex_centre": [
+          0.005859375,
+          0.01015625
+        ],
+        "vortex_centre_reference": [
+          0.0054687500000000005,
+          0.010546875
+        ],
+        "vortex_centre_distance_over_width": 0.005524271728019901,
+        "v_share_of_velocity_norm": 0.6589726879880989,
+        "v_rms_over_lid": 0.18449044587423602,
+        "no_slip_rms_error_without_corners": 0.05886812156001765,
+        "lid_u_rms_error_without_corners": 0.06129420491158954
+      },
+      "derivatives": {
+        "nodes": 53361,
+        "gradient_rel_l2": 0.09531393106914837,
+        "continuity_ratio": 0.03885525614359133,
+        "continuity_rms": 0.08160303445857124,
+        "momentum_ratio": 0.16294449824154678,
+        "momentum_rms": 0.05186838951975621,
+        "pressure_gradient_rel_l2": 0.09655769196316812
+      }
+    },
+    {
+      "step": 10000,
+      "passed": false,
+      "checks": {
+        "velocity_rel_l2": false,
+        "velocity_rel_l2_core": false,
+        "centreline_rms": false,
+        "psi_min_ratio": true,
+        "vortex_centre": true,
+        "no_slip": false,
+        "lid": true,
+        "gradient": true,
+        "continuity": true,
+        "momentum": false,
+        "pressure_gradient": true
+      },
+      "field": {
+        "velocity_rel_l2": 0.09435619343013327,
+        "velocity_rel_l2_core": 0.0965730671737381,
+        "centreline_u_rms_error": 0.008591890331124775,
+        "centreline_v_rms_error": 0.023000383789578117,
+        "psi_min_over_reference": 0.9862875856557286,
+        "vortex_centre": [
+          0.0052734375,
+          0.0091796875
+        ],
+        "vortex_centre_reference": [
+          0.0054687500000000005,
+          0.010546875
+        ],
+        "vortex_centre_distance_over_width": 0.013810679320049759,
+        "v_share_of_velocity_norm": 0.6666907712834518,
+        "v_rms_over_lid": 0.19479957280873803,
+        "no_slip_rms_error_without_corners": 0.04390501277716938,
+        "lid_u_rms_error_without_corners": 0.03278298950068148
+      },
+      "derivatives": {
+        "nodes": 53361,
+        "gradient_rel_l2": 0.05686457512986919,
+        "continuity_ratio": 0.030267874273129092,
+        "continuity_rms": 0.06356798622482486,
+        "momentum_ratio": 0.1363933847069139,
+        "momentum_rms": 0.04781617724918221,
+        "pressure_gradient_rel_l2": 0.0889580016793655
+      }
+    },
+    {
+      "step": 15000,
+      "passed": false,
+      "checks": {
+        "velocity_rel_l2": true,
+        "velocity_rel_l2_core": true,
+        "centreline_rms": true,
+        "psi_min_ratio": true,
+        "vortex_centre": true,
+        "no_slip": false,
+        "lid": true,
+        "gradient": true,
+        "continuity": true,
+        "momentum": true,
+        "pressure_gradient": true
+      },
+      "field": {
+        "velocity_rel_l2": 0.04688577481523418,
+        "velocity_rel_l2_core": 0.03946647832873625,
+        "centreline_u_rms_error": 0.0068663557383300995,
+        "centreline_v_rms_error": 0.009425027276663797,
+        "psi_min_over_reference": 0.9733907964732116,
+        "vortex_centre": [
+          0.005859375,
+          0.0095703125
+        ],
+        "vortex_centre_reference": [
+          0.0054687500000000005,
+          0.010546875
+        ],
+        "vortex_centre_distance_over_width": 0.010517900013934574,
+        "v_share_of_velocity_norm": 0.6582500785805264,
+        "v_rms_over_lid": 0.1889296753245045,
+        "no_slip_rms_error_without_corners": 0.050899479702621035,
+        "lid_u_rms_error_without_corners": 0.0460445187435755
+      },
+      "derivatives": {
+        "nodes": 53361,
+        "gradient_rel_l2": 0.06060283099417351,
+        "continuity_ratio": 0.015223993422006548,
+        "continuity_rms": 0.03197312752802345,
+        "momentum_ratio": 0.07341631688819288,
+        "momentum_rms": 0.02400922509190076,
+        "pressure_gradient_rel_l2": 0.06574721511729122
+      }
+    },
+    {
+      "step": 20000,
+      "passed": false,
+      "checks": {
+        "velocity_rel_l2": true,
+        "velocity_rel_l2_core": true,
+        "centreline_rms": true,
+        "psi_min_ratio": true,
+        "vortex_centre": true,
+        "no_slip": false,
+        "lid": true,
+        "gradient": true,
+        "continuity": true,
+        "momentum": true,
+        "pressure_gradient": true
+      },
+      "field": {
+        "velocity_rel_l2": 0.04371099356573097,
+        "velocity_rel_l2_core": 0.03424448572752687,
+        "centreline_u_rms_error": 0.006913710605657707,
+        "centreline_v_rms_error": 0.008956176799017857,
+        "psi_min_over_reference": 0.9931049805812845,
+        "vortex_centre": [
+          0.0052734375,
+          0.010937500000000001
+        ],
+        "vortex_centre_reference": [
+          0.0054687500000000005,
+          0.010546875
+        ],
+        "vortex_centre_distance_over_width": 0.00436732026855428,
+        "v_share_of_velocity_norm": 0.6412746867419863,
+        "v_rms_over_lid": 0.18210289432028345,
+        "no_slip_rms_error_without_corners": 0.03613999083615046,
+        "lid_u_rms_error_without_corners": 0.0352928087617228
+      },
+      "derivatives": {
+        "nodes": 53361,
+        "gradient_rel_l2": 0.04133872992529119,
+        "continuity_ratio": 0.018066215973221948,
+        "continuity_rms": 0.03794230667662142,
+        "momentum_ratio": 0.07861280578205142,
+        "momentum_rms": 0.025050911338896018,
+        "pressure_gradient_rel_l2": 0.0703907363262137
+      }
+    },
+    {
+      "step": 25000,
+      "passed": false,
+      "checks": {
+        "velocity_rel_l2": true,
+        "velocity_rel_l2_core": true,
+        "centreline_rms": true,
+        "psi_min_ratio": true,
+        "vortex_centre": true,
+        "no_slip": false,
+        "lid": true,
+        "gradient": true,
+        "continuity": true,
+        "momentum": true,
+        "pressure_gradient": true
+      },
+      "field": {
+        "velocity_rel_l2": 0.024525479696220553,
+        "velocity_rel_l2_core": 0.021571605119846196,
+        "centreline_u_rms_error": 0.004658221709172023,
+        "centreline_v_rms_error": 0.003571486721165271,
+        "psi_min_over_reference": 0.9830569569207711,
+        "vortex_centre": [
+          0.0054687500000000005,
+          0.009960937500000001
+        ],
+        "vortex_centre_reference": [
+          0.0054687500000000005,
+          0.010546875
+        ],
+        "vortex_centre_distance_over_width": 0.0058593749999999965,
+        "v_share_of_velocity_norm": 0.6576741074959048,
+        "v_rms_over_lid": 0.189702193076646,
+        "no_slip_rms_error_without_corners": 0.029344509323465672,
+        "lid_u_rms_error_without_corners": 0.02068926841895266
+      },
+      "derivatives": {
+        "nodes": 53361,
+        "gradient_rel_l2": 0.020827343903381184,
+        "continuity_ratio": 0.010670744997698055,
+        "continuity_rms": 0.022410485946298478,
+        "momentum_ratio": 0.04355151541345119,
+        "momentum_rms": 0.014536514178598215,
+        "pressure_gradient_rel_l2": 0.03698293941786854
+      }
+    },
+    {
+      "step": 30000,
+      "passed": false,
+      "checks": {
+        "velocity_rel_l2": true,
+        "velocity_rel_l2_core": true,
+        "centreline_rms": true,
+        "psi_min_ratio": true,
+        "vortex_centre": true,
+        "no_slip": false,
+        "lid": true,
+        "gradient": true,
+        "continuity": true,
+        "momentum": true,
+        "pressure_gradient": true
+      },
+      "field": {
+        "velocity_rel_l2": 0.01814684882993112,
+        "velocity_rel_l2_core": 0.012000774408400191,
+        "centreline_u_rms_error": 0.0018393822934010453,
+        "centreline_v_rms_error": 0.0027476187122497447,
+        "psi_min_over_reference": 1.005566768324365,
+        "vortex_centre": [
+          0.005078125,
+          0.010546875
+        ],
+        "vortex_centre_reference": [
+          0.0054687500000000005,
+          0.010546875
+        ],
+        "vortex_centre_distance_over_width": 0.0039062500000000035,
+        "v_share_of_velocity_norm": 0.6535081082242415,
+        "v_rms_over_lid": 0.1876085898489764,
+        "no_slip_rms_error_without_corners": 0.029241699563071898,
+        "lid_u_rms_error_without_corners": 0.015849256779204707
+      },
+      "derivatives": {
+        "nodes": 53361,
+        "gradient_rel_l2": 0.018330612482146912,
+        "continuity_ratio": 0.009264324044052428,
+        "continuity_rms": 0.01945674869336493,
+        "momentum_ratio": 0.03487825573178241,
+        "momentum_rms": 0.011563390311839136,
+        "pressure_gradient_rel_l2": 0.02945627894432362
+      }
+    }
+  ]
+}

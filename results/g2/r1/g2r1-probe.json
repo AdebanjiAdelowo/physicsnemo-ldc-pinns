@@ -1,0 +1,22 @@
+{
+  "device": "cuda",
+  "gpu_name": "Tesla T4",
+  "lid_layer": {
+    "pretrain_seconds_per_step": 0.13798010236999972,
+    "pretrain_peak_memory_mb": 2172.8193359375,
+    "gate_check_seconds": 8.533897453999998,
+    "full_gate_seconds": 401.14882972299995
+  },
+  "continuation": {
+    "seconds_per_step": 0.0714962819499999,
+    "peak_memory_mb": 919.384765625
+  },
+  "projection_hours": {
+    "pretraining_worst_case": 1.2754875793186087,
+    "continuation": 0.34258635101041623,
+    "overhead": 0.35,
+    "total_worst_case": 1.968073930329025
+  },
+  "budget_hours": 2.349,
+  "fits": true
+}

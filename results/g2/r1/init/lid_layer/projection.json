@@ -1,0 +1,12 @@
+{
+  "refine": 4,
+  "nodes_per_side": 2049,
+  "spacing": 4.8828124999997224e-05,
+  "target_norm_sq": 1492500063.1639028,
+  "solvable_share_of_norm": 0.9754770124884613,
+  "incompatible_share_of_norm": 0.22010133599527576,
+  "orthogonality": 1.5953477027782446e-13,
+  "max_discrete_divergence_of_remainder": 1.3771539441368759e-12,
+  "compatibility_sum_of_rhs": 4.023313522338867e-07,
+  "pressure_mean": -1.7330306500459166e-18
+}

@@ -93,7 +93,7 @@ python -m pytest -q
 
 `audit.py --studies full` gives the low-variance loss and the corner-robust metrics of every run. Compare those losses with the lid-layer losses in `results/audit/audit.json` (F1) to see whether the upstream budget reaches the low-loss region at all.
 
-## G2. Optimisation failure or loss degeneracy: INCONCLUSIVE (pilot run on Kaggle; both initialisations failed their gates, no continuation)
+## G2. Optimisation failure or loss degeneracy: INCONCLUSIVE (pilot and amendment R1 run on Kaggle; B passes the amended gates, C fails twice, no continuation)
 
 **Status.** The pilot (Re = 400, seed 0, random, reference and lid-layer starts, 5000 PINN steps at the reduced budget on CUDA) is implemented, tested on CPU and pre-registered in [G2_OPTIMIZATION_STUDY.md](G2_OPTIMIZATION_STUDY.md), sections 1 and 2. It has not yet run. The design below is the original plan.
 

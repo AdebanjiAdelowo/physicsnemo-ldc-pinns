@@ -1,0 +1,35 @@
+{
+ "means": {
+  "velocity": 9.972304809376196e-05,
+  "gradient": 0.4591630070015529,
+  "pressure": 0.35584758496740354,
+  "target_gradient_mean_square": 17.60704664801857
+ },
+ "side_band_<3eps": {
+  "node_share": 0.015373120030654277,
+  "velocity_share": 0.04331580936935061,
+  "gradient_share": 0.9793555074349687,
+  "pressure_share": 0.9534307754015807,
+  "target_gradient_sq_share": 0.028263425197242734
+ },
+ "lid_band_<3delta_not_side": {
+  "node_share": 0.07682728230673436,
+  "velocity_share": 0.3520169300843617,
+  "gradient_share": 0.015540898380186786,
+  "pressure_share": 0.04106128696804084,
+  "target_gradient_sq_share": 0.9690863073521218
+ },
+ "rest": {
+  "node_share": 0.9077995976626113,
+  "velocity_share": 0.6046672605462877,
+  "gradient_share": 0.0051035941848445775,
+  "pressure_share": 0.005507937630378551,
+  "target_gradient_sq_share": 0.0026502674506355376
+ },
+ "gradient_term_8192_batch": {
+  "mean": 0.4550208174902845,
+  "std": 0.3838597500912176,
+  "p95_over_median": 3.495027401424595
+ },
+ "grid_spacing_over_eps": 0.6502191959395578
+}

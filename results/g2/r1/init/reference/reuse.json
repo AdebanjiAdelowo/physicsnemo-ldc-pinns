@@ -1,0 +1,6 @@
+{
+  "source": "/kaggle/working/physicsnemo-ldc-pinns/runs/g2_pilot/re0400_seed0/reference/init",
+  "init_sha256": "999b91f693943906f617ec06d5bf2a28c9d89d760a5e403f17067a27726e44b7",
+  "gate_seconds": 4.295319403000008,
+  "device": "cuda"
+}

@@ -62,6 +62,7 @@ uv run python scripts/audit.py --runs-root <directory with official/ and local/ 
 | F24 | At Re = 400 a lid-layer field within 1% of each network's closest member has a loss 43 to 372 times lower than the network. | VERIFIED (second addendum) |
 | F25 | The network of the example can be fitted to the Re = 400 reference with its derivatives and a consistent pressure. | SUPPORTED BUT LIMITED (G2 pilot): velocity 1.8%, gradient 1.8%, pressure gradient 2.9%, momentum residual 3.5%; one seed, and the no-slip gate failed at the singular lid corners |
 | F26 | The G2 pilot answers whether the PINN loss moves an accurate network towards the lid-layer family. | INCONCLUSIVE: both initialisations failed their pre-registered gates, and no continuation was run |
+| F27 | Projecting the lid-layer pressure target onto pressure gradients makes initialisation C pass its gates (G2-R1). | INCORRECT: the projection is verified, but C still fails (target error 0.106, recirculation 0.091). 98% of its gradient error lies within $3\varepsilon$ of the side walls, where the target is not resolved by the grid. G2-R1 is INCONCLUSIVE |
 
 ## F1. Low weighted loss with large physical error
 
@@ -343,4 +344,6 @@ Added for gap G2. Full report: [G2_OPTIMIZATION_STUDY.md](G2_OPTIMIZATION_STUDY.
 **F25.** Supervised pretraining of the 6 × 512 SiLU network on the 513-node reference at Re = 400 ran for 30 000 steps on a Kaggle T4. Velocity, velocity gradient and the pressure gradient that balances momentum were fitted to 1.8%, 1.8% and 2.9%, with a momentum residual of 3.5% and the primary vortex within 0.6%. Ten of the eleven pre-registered gates passed. The wall no-slip gate failed (0.029 $U$, limit 0.02 $U$). 97% of that error lies on the 20 side-wall nodes within $0.02L$ of the lid corners, where the boundary data are discontinuous. Without them the error is 0.005 $U$.
 
 **F26.** The lid-layer initialisation failed its target gate (0.112, limit 0.05) and its recirculation gate (0.116, limit 0.02). Its supervised loss contains a pressure term that no pressure can bring below about 0.1, which is 65% to 83% of the target's norm. Under the pre-registered rules no continuation was run. The pilot is inconclusive about the loss, and F16 remains UNVERIFIED.
+
+**F27 (G2-R1).** Two amendments chosen after the pilot: the no-slip gate of B leaves out the lid-corner regions, and the pressure target of C is its least-squares projection onto pressure gradients. With them, B passes all eleven gates and C fails two of four (target error 0.106, recirculation 0.091). Of the supervised gradient and pressure error of C, 98% and 95% lie on the 1.5% of nodes within $3\varepsilon$ of a side wall, whose width is 1.5 grid spacings. No continuation was run, and G2 remains INCONCLUSIVE. Report: [G2_OPTIMIZATION_STUDY.md](G2_OPTIMIZATION_STUDY.md), sections 6 and 7.
 

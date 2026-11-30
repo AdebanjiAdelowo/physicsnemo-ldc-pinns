@@ -305,3 +305,62 @@ At most 2.5 additional GPU-hours, approved, for one Kaggle session. Projected fr
 | **Worst case** | **2.12** |
 
 The session budget is 2.4 h, leaving 0.1 h for the container start, which the notebook's clock does not see. As before, the notebook measures step times first and starts nothing if the worst case does not fit. It checks again before each continuation, and nothing is shortened. It writes the wall time of every step to `g2r1-timing.json`, so notebook time and active GPU time can be reported separately.
+
+## 7. G2-R1 results
+
+**Outcome: C failed its gates again, so no continuation was run. G2-R1 is INCONCLUSIVE (outcome E).** As in the pilot, this is an initialisation failure. It is not evidence about the PINN loss.
+
+### 7.1 Session
+
+Kernel `physicsnemo-ldc-pinns-g2-r1-r1-65f9d4d` (commit `65f9d4d`), 2026-11-30, one Tesla T4. The pilot kernel's output was attached as input, and B was taken from it after the archive's SHA-256 matched.
+
+| Step | Wall time (`g2r1-timing.json`) |
+|---|---|
+| Clone, environment | 1.2 min |
+| Tests (118 passed) | 1.5 min |
+| CUDA smoke run | 0.2 min |
+| Probe (C pretraining 138.0 ms/step, continuation 71.5 ms/step; projection 1.97 h) | 11.2 min |
+| Init: reuse and re-gating of B, C pretraining 30 000 steps (150.4 ms/step, 75.4 min), gates | 76.4 min |
+| **Notebook total** | **1.51 h** |
+| Kaggle quota charged for the session | 1.52 h |
+
+Active GPU computation was the C pretraining (75.4 min) plus the probe's timed steps and the gate checks. No continuation ran. The archive `g2r1-init.zip` (SHA-256 `753d4dad…c733`) and both stage manifests (13 files) verified after download. The records are in `results/g2/r1/`, and the weights are outside Git in `runs/g2_r1/` and `~/Backups/physicsnemo-ldc-pinns/`.
+
+### 7.2 Gates
+
+Recomputed on CPU by `scripts/analyse_g2.py --config g2_r1` (`results/g2/r1/g2_r1.json`). The worst relative difference from the GPU record is $3.7 \times 10^{-5}$ for B and $5.0 \times 10^{-4}$ for C, and the pass/fail outcomes are identical.
+
+**B (reused, amended no-slip gate): PASS, all eleven.** On the GPU the amended no-slip RMS is $0.0049U$, the original-protocol value is still $0.0292U$, and the other ten metrics are those of section 5.1.
+
+**C (projected pressure target): FAIL.**
+
+| Gate | Pilot | **R1** | Threshold |
+|---|---|---|---|
+| Velocity error against the analytic target | 0.112 | **0.106** | ≤ 0.05 (fail) |
+| Fitted $\delta$ / target | −1.2% | −1.5% | within 10% (pass) |
+| Share of $v$ | 0.006 | 0.0007 | ≤ 0.02 (pass) |
+| Recirculation $\lvert\psi_{\min}/\psi_{\min,\mathrm{ref}}\rvert$ | 0.116 | **0.091** | ≤ 0.02 (fail) |
+| *Diagnostic:* absolute RMS error against the target | – | $0.0125U$ | no gate |
+| *Diagnostic:* $\nabla p$ against the projected / original target | – / – | 0.39 / 1.81 | no gate |
+
+At the six checks the recirculation ratio was 0.000, 0.082, 0.079, 0.060, 0.044, 0.091, and the target error never passed. The supervised loss did not settle (0.30 to 0.96 over the last 10 000 steps).
+
+### 7.3 Diagnosis (post hoc, CPU; `scripts/diagnose_g2_r1_c.py`, `results/g2/r1/c_loss_decomposition.json`)
+
+The projection removed the unrealisable part of the pressure target, but not the obstacle. The supervised loss of the trained C network, split by region over the pretraining nodes:
+
+| Region | Share of nodes | Velocity term | Gradient term | Pressure term | Squared target gradient |
+|---|---|---|---|---|---|
+| Within $3\varepsilon$ of a side wall | 1.5% | 4% | **98%** | **95%** | 3% |
+| Within $3\delta$ of the lid, elsewhere | 7.7% | 35% | 2% | 4% | 97% |
+| Rest of the cavity | 90.8% | 60% | 0.5% | 0.6% | 0.3% |
+
+The target's side-wall layers have width $\varepsilon = 0.0030L$, and the reference grid spacing is $0.65\varepsilon$, so each layer is sampled by about one and a half nodes. The network does not fit $u_x \sim U/\varepsilon$ across them, and almost all of the gradient and pressure error sits on those few nodes. Over batches of 8192 nodes the gradient term has mean 0.46 and standard deviation 0.38, with the 95th percentile 3.5 times the median: the sampled loss is heavy-tailed, as was the loss of lid-layer fields with unresolved $\varepsilon$ in G7. The velocity error that fails the gate sits mostly in the interior (60%) and the lid band (35%). Its interior part is the residual motion that forms the recirculation.
+
+The value of $\varepsilon$ comes from the pre-registered rule (section 2.1): the smoothest member consistent with the G7 fits of networks whose own side-wall layers were below the grid resolution. **The C target as defined is not resolved on the grid the pretraining uses.** This was not foreseen in section 1, and the projection of R1-b does not address it.
+
+### 7.4 What G2-R1 shows
+
+- The repaired B initialisation passes every gate of the amended protocol, on GPU and CPU (finding F25 stands).
+- The projection of $g^\ast$ is correct and verified. It reduces the attainable floor of the pressure term from 0.112 to $6 \times 10^{-5}$, but a network trained 30 000 steps on the projected target still fails the C gates.
+- Research questions 2 to 5 remain unanswered, and nothing here bears on whether the PINN loss is degenerate.
