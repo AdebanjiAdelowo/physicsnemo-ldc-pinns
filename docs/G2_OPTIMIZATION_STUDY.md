@@ -159,32 +159,73 @@ It packs `g2-init.zip` and one `g2-<strategy>.zip` per continuation into `/kaggl
 
 ## 4. Status
 
-**PENDING: the pilot was refused by its own budget check.** No G2 result exists.
+**Pilot stopped at the initialisation gates (section 2.2).** Both supervised initialisations failed their gates after 30 000 pretraining steps (amendment 1), so no continuation was run, as pre-registered. Per section 2.2, this is an initialisation failure. It is not evidence about the PINN loss, and no G2 question of section 1 is answered. Section 5 reports the runs and the diagnosis of the failure.
 
-The kernel `adebanjiadelowo/physicsnemo-ldc-pinns-g2-pilot-df6358b` (commit `df6358b`, `MODE = PILOT`, budget 3 GPU-hours) started on 2026-11-28 at about 21:59 UTC on a Kaggle session with two Tesla T4s, and ran for 0.13 h. In that session:
+### 4.1 Kaggle sessions
 
-- the test suite of `df6358b` passed (96 tests);
-- the CUDA smoke run of every stage completed;
-- the probe measured the step times below and projected the worst case at 3.95 h, above the budget. The notebook therefore started neither the pretraining nor any continuation, as pre-registered (section 2.5).
+| Session | Commit | Budget | Outcome | Notebook time |
+|---|---|---|---|---|
+| 2026-11-28, kernel `…-g2-pilot-df6358b` v2 | `df6358b` | 3.0 h | refused by the budget check: worst case 3.95 h | 0.13 h |
+| 2026-11-29, same kernel v3 | `df6358b` | 4.0 h | refused by the budget check: worst case 4.23 h on a slower T4 | 0.17 h |
+| 2026-11-29 21:34 UTC, kernel `…-g2-pilot-0f0dd30` | `0f0dd30` (amendment 1) | 3.7 h | **both gates failed**, no continuation | 2.76 h |
 
-Probe on one Tesla T4 (`results/g2/pilot/probe_kaggle_df6358b.json`, SHA-256 `e45cc179…9190`):
+In every session, the tests of the commit (96 or 101) and the CUDA smoke run of every stage passed. The probes are in `results/g2/pilot/probe_kaggle_*.json`. The third session's probe measured 140.5 ms/step for pretraining and 74.2 ms/step for the continuation, and projected a worst case of 3.11 h. The pretraining itself ran at 155 ms/step, with peak GPU memory 11.6 GB, against 2.2 GB in the probe (the cause of the difference was not isolated). Total notebook time over the three sessions was 3.06 h, within the approved 4.2 GPU-hours.
 
-| Quantity | Measured |
-|---|---|
-| Pretraining, reference target | 141.3 ms/step, peak 2173 MB |
-| Pretraining, lid-layer target | 148.6 ms/step, peak 2183 MB |
-| Gate check every 5000 steps, reference / lid layer | 1.3 s / 2.0 s |
-| Full gate report, reference / lid layer | 3.9 s / 43.3 s |
-| Continuation (the loop of the example) | 74.0 ms/step, peak 919 MB |
+The single archive `g2-init.zip` (SHA-256 `89b03f00…71b4`) and every file of both stage manifests verified after download. The weights are kept outside Git in `runs/g2_pilot/` and `~/Backups/physicsnemo-ldc-pinns/`. The gate records and pretraining histories are in `results/g2/pilot/init/`.
 
-| Projection | Hours |
-|---|---|
-| Pretraining, both targets to the 40 000-step limit | 3.24 |
-| Three continuations of 5000 steps | 0.35 |
-| Overhead (pre-registered allowance) | 0.35 |
-| **Worst case** | **3.95** |
 
-A second session (kernel version 3, same commit, budget raised to 4.0 h with approval) started on 2026-11-29 at 20:28 UTC and ran for 0.17 h. The tests (96) and the smoke run passed again. Its T4 was slower: 148.9 ms/step (reference) and 164.0 ms/step (lid layer) for pretraining, 80.3 ms/step for the continuation (`results/g2/pilot/probe_kaggle_df6358b_v3.json`, SHA-256 `b59809ef…eb1b`). The worst case rose to 4.23 h. Without the overhead allowance it needed 3.88 h, with 3.83 h left, so the pilot was again not started. Step times therefore vary by about 5% to 10% between T4 sessions, which a budget has to allow for.
+## 5. Initialisation results and diagnosis
 
-The worst case is set almost entirely by the pre-registered pretraining limit. Pretraining stops at the first gate check that passes, so the actual cost may be lower, but that is not known before the run. Running the pilot needs either more GPU time or an amendment to the pre-registration, made and committed before any further run.
+### 5.1 Gates at step 30 000
 
+Values from `gates.json` (GPU). The CPU recomputation by `scripts/diagnose_g2_init.py` agrees: 0.029242 against 0.029242 for the no-slip error of B, and 0.112280 against 0.112282 for the target error of C.
+
+| Reference initialisation (B) | Value | Threshold | |
+|---|---|---|---|
+| Velocity error, whole cavity / core | 0.018 / 0.012 | ≤ 0.05 | pass |
+| Centreline RMS, $u$ / $v$ | 0.0018 / 0.0027 $U$ | ≤ 0.02 $U$ | pass |
+| $\psi_{\min}$ ratio | 1.006 | within 0.05 of 1 | pass |
+| Vortex centre distance | 0.0039 $L$ | ≤ 0.02 $L$ | pass |
+| **Wall no-slip RMS** | **0.0292 $U$** | ≤ 0.02 $U$ | **fail** |
+| Lid RMS | 0.016 $U$ | ≤ 0.05 $U$ | pass |
+| Gradient error | 0.018 | ≤ 0.10 | pass |
+| Continuity ratio | 0.009 | ≤ 0.05 | pass |
+| Momentum ratio | 0.035 | ≤ 0.10 | pass |
+| Pressure-gradient error | 0.029 | ≤ 0.15 | pass |
+
+| Lid-layer initialisation (C) | Value | Threshold | |
+|---|---|---|---|
+| **Velocity error against the analytic target** | **0.112** | ≤ 0.05 | **fail** |
+| Fitted $\delta$ / target | 0.02608 / 0.02640 $L$ (−1.2%) | within 10% | pass |
+| Share of $v$ | 0.006 | ≤ 0.02 | pass |
+| **Recirculation $\lvert\psi_{\min}/\psi_{\min,\mathrm{ref}}\rvert$** | **0.116** | ≤ 0.02 | **fail** |
+
+At the six checks (every 5000 steps), B improved steadily. Its velocity error went from 0.109 to 0.018, and its no-slip error fell from 0.059 to 0.029 by step 25 000 and then stayed there (0.0293, 0.0292). C's velocity error against the reference stayed at 0.86 to 0.89. Its recirculation ratio went 0.41, 0.09, about 0, about 0, about 0, 0.12: it passed at steps 15 000 to 25 000, but never at the same check as the target error. The C pretraining loss did not settle. It spiked to 12.4 at step 6000 and was 1.06 at step 30 000, with the pressure term at 0.2 to 0.5 and the velocity term near $4 \times 10^{-5}$ throughout.
+
+### 5.2 Diagnosis (post hoc, on CPU)
+
+The analyses below were chosen after the gates were seen. They explain the failures and change no pre-registered rule.
+
+**B: the wall error comes from the singular lid corners.** 97% of the squared wall error lies on the 20 side-wall nodes within $0.02L$ of the two lid corners. There the boundary velocity jumps from $U$ to 0, and the network still has $0.49U$ one node below the left corner. Without those nodes, the no-slip RMS is $0.0049U$, and on the bottom wall it is $0.0048U$. The gate leaves out only the two corner nodes, whereas the pretraining loss and the derivative gates leave out the nodes within $0.02L$ of a lid corner. The network represents the reference flow, its derivatives and a consistent pressure to within every other gate. The failure is a mismatch between the no-slip gate and the corner singularity, and the plateau from step 25 000 suggests that more steps would not have removed it.
+
+**C: the pressure term of the supervised loss cannot be satisfied and dominates it.** Section 1 noted that the lid layer's $g^\ast$ has a curl, so no pressure satisfies both momentum equations. The size of that part was not estimated before the run. Least squares on the masked nodes gives the smallest value of the pressure term any pressure can reach: 0.096 on 129 nodes per side and 0.112 on 257, rising with resolution. That is 83% and 65% of the norm of $g^\ast$. The term is therefore bounded below by about 0.1, compared with a velocity term near $4 \times 10^{-5}$, so the gradient of the loss is mostly the gradient of a term that cannot go to zero. The network's errors against its target are consistent with this:
+
+- $u$ is 1% to 1.5% too large across the layer;
+- there is residual motion below the layer (RMS $0.012U$, minimum $-0.021U$), where the target is zero. This motion is the recirculation the gate detects;
+- 61% of the squared error lies more than $1.5\delta$ below the lid, and 38% within $0.05L$ of the lid corners. Without those corners, the error is still 0.092.
+
+Whether C would pass with a satisfiable pressure target was not tested.
+
+### 5.3 What this does and does not show
+
+- The network of the example can be fitted to the reference flow at Re = 400 to 1.8% in velocity, 1.8% in velocity gradient and 2.9% in pressure gradient, with a momentum residual of 3.5% (research question 1, SUPPORTED BUT LIMITED: one seed, and one gate failed).
+- Questions 2 to 5 are not answered, because no continuation was run. Outcome E of section 2.4 (inconclusive) applies.
+- Nothing here bears on whether the PINN loss is degenerate.
+
+### 5.4 Options, none adopted
+
+Each would be a further amendment, committed before any run.
+
+1. **No-slip gate.** Leave out the side-wall nodes within $0.02L$ of a lid corner, the radius the pretraining already uses. B would then pass, but this change was chosen after seeing the result, and it would have to be reported as such. The existing B weights could then be continued without new pretraining.
+2. **C target.** Replace $g^\ast$ by its curl-free (least-squares) part, so that the pressure target is satisfiable. Alternatively, set $w_p = 0$ for C, because no pressure is consistent with a lid layer. Either needs a new C pretraining run of about 1.3 GPU-hours.
+3. **C gates.** Express the C velocity gate in absolute terms ($U$) rather than relative to the small norm of the target.

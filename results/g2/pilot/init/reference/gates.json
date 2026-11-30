@@ -1,0 +1,61 @@
+{
+  "strategy": "reference",
+  "passed": false,
+  "field": {
+    "velocity_rel_l2": 0.01814684882993112,
+    "velocity_rel_l2_core": 0.012000774408400191,
+    "centreline_u_rms_error": 0.0018393822934010453,
+    "centreline_v_rms_error": 0.0027476187122497447,
+    "psi_min_over_reference": 1.005566768324365,
+    "vortex_centre": [
+      0.005078125,
+      0.010546875
+    ],
+    "vortex_centre_reference": [
+      0.0054687500000000005,
+      0.010546875
+    ],
+    "vortex_centre_distance_over_width": 0.0039062500000000035,
+    "v_share_of_velocity_norm": 0.6535081082242415,
+    "v_rms_over_lid": 0.1876085898489764,
+    "no_slip_rms_error_without_corners": 0.029241699563071898,
+    "lid_u_rms_error_without_corners": 0.015849256779204707
+  },
+  "derivatives": {
+    "nodes": 53361,
+    "gradient_rel_l2": 0.018330612482146912,
+    "continuity_ratio": 0.009264324044052428,
+    "continuity_rms": 0.01945674869336493,
+    "momentum_ratio": 0.03487825573178241,
+    "momentum_rms": 0.011563390311839136,
+    "pressure_gradient_rel_l2": 0.02945627894432362
+  },
+  "loss": {
+    "continuity": 1.2617871980182827e-05,
+    "momentum_x": 6.402264307325822e-06,
+    "momentum_y": 3.952339425268292e-06,
+    "u_no_slip": 0.00117068090767134,
+    "v_no_slip": 0.00012672402313910425,
+    "u_lid": 7.89570087363245e-06,
+    "v_lid": 0.00024953207379439844,
+    "loss": 0.001577805181191252,
+    "loss_standard_error": 0.00011648903618170455,
+    "samples": {
+      "interior": 100000,
+      "boundary": 50000
+    }
+  },
+  "checks": {
+    "velocity_rel_l2": true,
+    "velocity_rel_l2_core": true,
+    "centreline_rms": true,
+    "psi_min_ratio": true,
+    "vortex_centre": true,
+    "no_slip": false,
+    "lid": true,
+    "gradient": true,
+    "continuity": true,
+    "momentum": true,
+    "pressure_gradient": true
+  }
+}

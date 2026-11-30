@@ -1,0 +1,121 @@
+{
+ "source": "/Users/adebanjiadelowo/Documents/GitHub/physicsnemo-ldc-pinns/runs/g2_pilot/re0400_seed0",
+ "strategies": {
+  "reference": {
+   "walls": {
+    "no_slip_rms_as_gated": 0.02924169628545954,
+    "bottom_rms": 0.004751306275182417,
+    "no_slip_rms_without_side_nodes_within_0.02L_of_lid": 0.004874365068858202,
+    "share_of_squared_wall_error_within_0.02L_of_lid": 0.9725757199869711,
+    "side_nodes_within_0.02L_of_lid": 20,
+    "no_slip_rms_without_side_nodes_within_0.05L_of_lid": 0.004731539347381421,
+    "share_of_squared_wall_error_within_0.05L_of_lid": 0.9746710106278849,
+    "side_nodes_within_0.05L_of_lid": 50,
+    "left_wall_speed_top_six_nodes_below_corner": [
+     0.15686443891765434,
+     0.17923244499468108,
+     0.16778231526962553,
+     0.13244981146639576,
+     0.22292149762284216,
+     0.49030367450617696
+    ]
+   }
+  },
+  "lid_layer": {
+   "walls": {
+    "no_slip_rms_as_gated": 0.08788545188224668,
+    "bottom_rms": 0.015754800557655883,
+    "no_slip_rms_without_side_nodes_within_0.02L_of_lid": 0.04284450916501486,
+    "share_of_squared_wall_error_within_0.02L_of_lid": 0.7654364010245943,
+    "side_nodes_within_0.02L_of_lid": 20,
+    "no_slip_rms_without_side_nodes_within_0.05L_of_lid": 0.018989830196282684,
+    "share_of_squared_wall_error_within_0.05L_of_lid": 0.9548324788697687,
+    "side_nodes_within_0.05L_of_lid": 50,
+    "left_wall_speed_top_six_nodes_below_corner": [
+     0.6272896563422002,
+     0.676398159663533,
+     0.729290724357185,
+     0.7862480879595898,
+     0.847580075273901,
+     0.9135982992502658
+    ]
+   },
+   "against_target": {
+    "target_rel_l2": 0.11228048955801222,
+    "target_rel_l2_without_lid_corners_r0.05": 0.0921133188785621,
+    "share_of_squared_error_within_1.5_delta_of_lid": 0.3896793457507798,
+    "share_of_squared_error_below_1.5_delta": 0.6103206542492202,
+    "share_of_squared_error_within_0.02L_of_a_side_wall": 0.4337357658228991,
+    "share_of_squared_error_within_0.05L_of_a_lid_corner": 0.38375534617803075,
+    "u_rms_below_3_delta": 0.011627446595293656,
+    "u_min_below_3_delta": -0.021367467939853668,
+    "centreline_u_top_twelve_nodes_network_and_target": [
+     [
+      0.44975578784942627,
+      0.44321920047251756
+     ],
+     [
+      0.4842299818992615,
+      0.4772480371581959
+     ],
+     [
+      0.5213632583618164,
+      0.5138894901857342
+     ],
+     [
+      0.5613538026809692,
+      0.5533441471982761
+     ],
+     [
+      0.6044386625289917,
+      0.5958279962641824
+     ],
+     [
+      0.6508347988128662,
+      0.6415736082683837
+     ],
+     [
+      0.7008056640625,
+      0.690831410083673
+     ],
+     [
+      0.7546107769012451,
+      0.7438710554916608
+     ],
+     [
+      0.8125433921813965,
+      0.8009829013583147
+     ],
+     [
+      0.8748960494995117,
+      0.8624795971451503
+     ],
+     [
+      0.9419964551925659,
+      0.928697796457571
+     ],
+     [
+      1.0141874551773071,
+      1.0
+     ]
+    ]
+   }
+  }
+ },
+ "lid_layer_pressure_floor": {
+  "stride_4": {
+   "grid_nodes_per_side": 129,
+   "masked_nodes": 16123,
+   "floor": 0.0962259232459655,
+   "target_mean_square": 0.13848572986539026,
+   "irreducible_share_of_target_norm": 0.8335727929452414
+  },
+  "stride_2": {
+   "grid_nodes_per_side": 257,
+   "masked_nodes": 64991,
+   "floor": 0.11242876512154544,
+   "target_mean_square": 0.2685231866236483,
+   "irreducible_share_of_target_norm": 0.6470648730157169
+  }
+ }
+}

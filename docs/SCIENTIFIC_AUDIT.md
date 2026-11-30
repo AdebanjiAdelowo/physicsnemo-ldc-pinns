@@ -60,6 +60,8 @@ uv run python scripts/audit.py --runs-root <directory with official/ and local/ 
 | F22 | At Re = 100 and 400 the trained networks are close to the lid-layer family: distance 0.13 to 0.28 to the closest member, against 0.66 to 1.08 to the reference, with the reference flow itself 0.72 to 0.80 from the family. | VERIFIED as a measurement (second addendum); not members of the family, and no cause is implied |
 | F23 | The lid-layer thickness $\delta$ is identifiable from each network's field. | VERIFIED for all 18 non-constant networks; the side-wall length $\varepsilon$ is below the grid resolution for 8 of them |
 | F24 | At Re = 400 a lid-layer field within 1% of each network's closest member has a loss 43 to 372 times lower than the network. | VERIFIED (second addendum) |
+| F25 | The network of the example can be fitted to the Re = 400 reference with its derivatives and a consistent pressure. | SUPPORTED BUT LIMITED (G2 pilot): velocity 1.8%, gradient 1.8%, pressure gradient 2.9%, momentum residual 3.5%; one seed, and the no-slip gate failed at the singular lid corners |
+| F26 | The G2 pilot answers whether the PINN loss moves an accurate network towards the lid-layer family. | INCONCLUSIVE: both initialisations failed their pre-registered gates, and no continuation was run |
 
 ## F1. Low weighted loss with large physical error
 
@@ -333,3 +335,12 @@ Added for gap G7. Full report: [LID_LAYER_STUDY.md](LID_LAYER_STUDY.md). Records
 **F2, revisited.** The collapsed network has $u = 0.3330\,U$ at every node. Its fit puts $\delta$ on the upper bound, like the constant-field control, and it is excluded from F22 to F24.
 
 **F16, revisited.** The networks end near a family of fields that the loss scores well (F1), but at Re = 400 they stay far above the loss of the member next to them. This is consistent with both weaknesses named in the first addendum and does not rank them. Whether training is drawn towards the family, or merely fails to leave it, is UNVERIFIED; G2 is designed to test it.
+
+## Addendum: the G2 pilot
+
+Added for gap G2. Full report: [G2_OPTIMIZATION_STUDY.md](G2_OPTIMIZATION_STUDY.md), sections 4 and 5. Records: `results/g2/pilot/`. The sections above are unchanged.
+
+**F25.** Supervised pretraining of the 6 × 512 SiLU network on the 513-node reference at Re = 400 ran for 30 000 steps on a Kaggle T4. Velocity, velocity gradient and the pressure gradient that balances momentum were fitted to 1.8%, 1.8% and 2.9%, with a momentum residual of 3.5% and the primary vortex within 0.6%. Ten of the eleven pre-registered gates passed. The wall no-slip gate failed (0.029 $U$, limit 0.02 $U$). 97% of that error lies on the 20 side-wall nodes within $0.02L$ of the lid corners, where the boundary data are discontinuous. Without them the error is 0.005 $U$.
+
+**F26.** The lid-layer initialisation failed its target gate (0.112, limit 0.05) and its recirculation gate (0.116, limit 0.02). Its supervised loss contains a pressure term that no pressure can bring below about 0.1, which is 65% to 83% of the target's norm. Under the pre-registered rules no continuation was run. The pilot is inconclusive about the loss, and F16 remains UNVERIFIED.
+

@@ -1,0 +1,245 @@
+{
+  "steps": 30000,
+  "max_steps": 30000,
+  "passed_at": null,
+  "seconds": 4648.159312697,
+  "gate_check_seconds": 11.852540940998551,
+  "seconds_per_step": 0.1545435590585334,
+  "peak_memory_mb": 11603.154296875,
+  "checks": [
+    {
+      "step": 5000,
+      "passed": false,
+      "checks": {
+        "target_rel_l2": false,
+        "fitted_delta": false,
+        "v_share": false,
+        "no_recirculation": false
+      },
+      "field": {
+        "velocity_rel_l2": 0.8891110012887325,
+        "velocity_rel_l2_core": 1.0134624470597544,
+        "centreline_u_rms_error": 0.2382560935716196,
+        "centreline_v_rms_error": 0.24763775142446245,
+        "psi_min_over_reference": 0.41408288965472173,
+        "vortex_centre": [
+          0.049609375000000004,
+          0.042382812500000006
+        ],
+        "vortex_centre_reference": [
+          0.0054687500000000005,
+          0.010546875
+        ],
+        "vortex_centre_distance_over_width": 0.544235398692012,
+        "v_share_of_velocity_norm": 0.1403824747633402,
+        "v_rms_over_lid": 0.01699987196889338,
+        "no_slip_rms_error_without_corners": 0.09497966437536615,
+        "lid_u_rms_error_without_corners": 0.03876174323691655
+      },
+      "derivatives": {
+        "nodes": 53361,
+        "gradient_rel_l2": 0.1322208627322246,
+        "continuity_ratio": 0.025849596384725976,
+        "continuity_rms": 0.018599014454197246,
+        "momentum_ratio": 0.9861396044059836,
+        "momentum_rms": 0.07396299745961653,
+        "pressure_gradient_rel_l2": 0.9879302221618751
+      }
+    },
+    {
+      "step": 10000,
+      "passed": false,
+      "checks": {
+        "target_rel_l2": false,
+        "fitted_delta": true,
+        "v_share": true,
+        "no_recirculation": false
+      },
+      "field": {
+        "velocity_rel_l2": 0.8714140228284765,
+        "velocity_rel_l2_core": 1.002421726699191,
+        "centreline_u_rms_error": 0.23027415442115376,
+        "centreline_v_rms_error": 0.2460804136165547,
+        "psi_min_over_reference": 0.08911715420881941,
+        "vortex_centre": [
+          0.049609375000000004,
+          0.0396484375
+        ],
+        "vortex_centre_reference": [
+          0.0054687500000000005,
+          0.010546875
+        ],
+        "vortex_centre_distance_over_width": 0.5287055622302484,
+        "v_share_of_velocity_norm": 0.009804879565783688,
+        "v_rms_over_lid": 0.001141466190497766,
+        "no_slip_rms_error_without_corners": 0.08826627446775527,
+        "lid_u_rms_error_without_corners": 0.013937020440602228
+      },
+      "derivatives": {
+        "nodes": 53361,
+        "gradient_rel_l2": 0.061581892645164935,
+        "continuity_ratio": 0.010426507179385617,
+        "continuity_rms": 0.007501964628382734,
+        "momentum_ratio": 1.3898450338507933,
+        "momentum_rms": 0.08916760615503655,
+        "pressure_gradient_rel_l2": 1.3409248480187097
+      }
+    },
+    {
+      "step": 15000,
+      "passed": false,
+      "checks": {
+        "target_rel_l2": false,
+        "fitted_delta": true,
+        "v_share": false,
+        "no_recirculation": true
+      },
+      "field": {
+        "velocity_rel_l2": 0.870325058271939,
+        "velocity_rel_l2_core": 1.0052447981060346,
+        "centreline_u_rms_error": 0.2281775699053098,
+        "centreline_v_rms_error": 0.24586773895109915,
+        "psi_min_over_reference": -0.000224510375397712,
+        "vortex_centre": [
+          -0.049609375000000004,
+          -0.049609375000000004
+        ],
+        "vortex_centre_reference": [
+          0.0054687500000000005,
+          0.010546875
+        ],
+        "vortex_centre_distance_over_width": 0.8156208842089642,
+        "v_share_of_velocity_norm": 0.04700890424284009,
+        "v_rms_over_lid": 0.0055863063922793246,
+        "no_slip_rms_error_without_corners": 0.08963727396056362,
+        "lid_u_rms_error_without_corners": 0.007955937820310774
+      },
+      "derivatives": {
+        "nodes": 53361,
+        "gradient_rel_l2": 0.022632132811568527,
+        "continuity_ratio": 0.007074589259992541,
+        "continuity_rms": 0.00509022988002467,
+        "momentum_ratio": 1.5560809065886418,
+        "momentum_rms": 0.1066546597441118,
+        "pressure_gradient_rel_l2": 1.5669137705583447
+      }
+    },
+    {
+      "step": 20000,
+      "passed": false,
+      "checks": {
+        "target_rel_l2": false,
+        "fitted_delta": true,
+        "v_share": false,
+        "no_recirculation": true
+      },
+      "field": {
+        "velocity_rel_l2": 0.8858594563780468,
+        "velocity_rel_l2_core": 1.0289184487218612,
+        "centreline_u_rms_error": 0.23508393463715435,
+        "centreline_v_rms_error": 0.2461535060192374,
+        "psi_min_over_reference": -0.0008918958330410811,
+        "vortex_centre": [
+          -0.049609375000000004,
+          -0.049609375000000004
+        ],
+        "vortex_centre_reference": [
+          0.0054687500000000005,
+          0.010546875
+        ],
+        "vortex_centre_distance_over_width": 0.8156208842089642,
+        "v_share_of_velocity_norm": 0.07713247167094403,
+        "v_rms_over_lid": 0.009330775059692526,
+        "no_slip_rms_error_without_corners": 0.09255278310300737,
+        "lid_u_rms_error_without_corners": 0.009139962518166914
+      },
+      "derivatives": {
+        "nodes": 53361,
+        "gradient_rel_l2": 0.04663290075616435,
+        "continuity_ratio": 0.01747223008156464,
+        "continuity_rms": 0.012571424907280058,
+        "momentum_ratio": 1.5597361712099043,
+        "momentum_rms": 0.1087253921081267,
+        "pressure_gradient_rel_l2": 1.5917810440229925
+      }
+    },
+    {
+      "step": 25000,
+      "passed": false,
+      "checks": {
+        "target_rel_l2": false,
+        "fitted_delta": true,
+        "v_share": true,
+        "no_recirculation": true
+      },
+      "field": {
+        "velocity_rel_l2": 0.8734888187549685,
+        "velocity_rel_l2_core": 1.0105911584875873,
+        "centreline_u_rms_error": 0.22953184166978555,
+        "centreline_v_rms_error": 0.24609044317860343,
+        "psi_min_over_reference": -0.00027338905878741327,
+        "vortex_centre": [
+          -0.049609375000000004,
+          -0.049609375000000004
+        ],
+        "vortex_centre_reference": [
+          0.0054687500000000005,
+          0.010546875
+        ],
+        "vortex_centre_distance_over_width": 0.8156208842089642,
+        "v_share_of_velocity_norm": 0.014547333809969308,
+        "v_rms_over_lid": 0.0017356826647463106,
+        "no_slip_rms_error_without_corners": 0.08867588432371881,
+        "lid_u_rms_error_without_corners": 0.009821423270236692
+      },
+      "derivatives": {
+        "nodes": 53361,
+        "gradient_rel_l2": 0.02647393510769045,
+        "continuity_ratio": 0.014467673260110588,
+        "continuity_rms": 0.010409619557634432,
+        "momentum_ratio": 1.599825045057603,
+        "momentum_rms": 0.10885386992641893,
+        "pressure_gradient_rel_l2": 1.5983438200833566
+      }
+    },
+    {
+      "step": 30000,
+      "passed": false,
+      "checks": {
+        "target_rel_l2": false,
+        "fitted_delta": true,
+        "v_share": true,
+        "no_recirculation": false
+      },
+      "field": {
+        "velocity_rel_l2": 0.8572155421472588,
+        "velocity_rel_l2_core": 0.9850202322121631,
+        "centreline_u_rms_error": 0.22115854726609807,
+        "centreline_v_rms_error": 0.24610473778071112,
+        "psi_min_over_reference": 0.11578573184242458,
+        "vortex_centre": [
+          -0.049609375000000004,
+          0.037890625000000004
+        ],
+        "vortex_centre_reference": [
+          0.0054687500000000005,
+          0.010546875
+        ],
+        "vortex_centre_distance_over_width": 0.6149211752394063,
+        "v_share_of_velocity_norm": 0.005865209008573749,
+        "v_rms_over_lid": 0.0006985039088549403,
+        "no_slip_rms_error_without_corners": 0.08788539479389511,
+        "lid_u_rms_error_without_corners": 0.012799816602347164
+      },
+      "derivatives": {
+        "nodes": 53361,
+        "gradient_rel_l2": 0.03564242843895858,
+        "continuity_ratio": 0.024949596305612515,
+        "continuity_rms": 0.017951456394447392,
+        "momentum_ratio": 1.6185213870040618,
+        "momentum_rms": 0.11066063053970288,
+        "pressure_gradient_rel_l2": 1.6231499816397401
+      }
+    }
+  ]
+}
