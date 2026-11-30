@@ -4,11 +4,17 @@
     python scripts/run_g2.py                              # pretraining, gates, then all continuations
     python scripts/run_g2.py --stage init                 # pretraining and gates only
     python scripts/run_g2.py --stage continuation --strategies reference
+    python scripts/run_g2.py --config g2_r1 --stage reuse   # G2-R1: copy and re-gate a reused initialisation only
 
 Arguments after the options are Hydra overrides of ``configs/g2_pilot.yaml``. Outputs go to
 ``<root>/runs/g2_pilot/re<Re>_seed<seed>/<strategy>/{init,continuation}``. A finished stage
 holds a ``DONE`` file and a ``SHA256SUMS`` manifest; a stage whose manifest verifies is skipped,
 and an unfinished stage is restarted from its beginning (there is no resumption inside a stage).
+
+G2-R1 (``--config g2_r1``): the initialisations listed under ``g2.reuse_init`` are copied from an
+earlier stage after their manifest and the configured SHA-256 of ``init.pt`` verify, and their gates
+are recomputed; only ``g2.pretrain_strategies`` are pretrained; with ``g2.lid_layer_pressure_target:
+projected`` the lid-layer pressure target is the least-squares projection of ``g*``.
 
 Exit status 0: finished. 2: a gate failed, no continuation was run. 3: the projection exceeds
 ``--budget-hours``.
@@ -18,6 +24,7 @@ import argparse
 import copy
 import hashlib
 import json
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -72,8 +79,44 @@ def target_for(strategy: str, cfg, reynolds: int, reference: dict):
         return g2.reference_target(reference, nu)
     if strategy == "lid_layer":
         t = cfg.g2.lid_layer_target
-        return g2.lid_layer_target(reference, width, lid, t.delta_over_width * width, t.eps_over_width * width, nu)
+        args = (reference, width, lid, t.delta_over_width * width, t.eps_over_width * width, nu)
+        mode = cfg.g2.get("lid_layer_pressure_target", "momentum")
+        if mode == "projected":
+            return g2.projected_lid_layer_target(*args, int(cfg.g2.projection.refine))
+        if mode != "momentum":
+            raise ValueError(f"g2.lid_layer_pressure_target must be momentum or projected, got {mode!r}")
+        return g2.lid_layer_target(*args)
     return None
+
+
+def pretrain_strategies(cfg) -> list[str]:
+    return list(cfg.g2.get("pretrain_strategies", None) or ["reference", "lid_layer"])
+
+
+def reuse_stage(cfg, strategy, reynolds, reference, device, source: Path, expected_sha: str, stage: Path) -> dict:
+    """Copy a finished initialisation of an earlier run after its checksums verify, and gate it again under ``cfg``."""
+    if not verified(source):
+        raise SystemExit(f"reused initialisation {source} is missing or its manifest does not verify")
+    digest = sha256(source / "init.pt")
+    if digest != expected_sha:
+        raise SystemExit(f"reused {source / 'init.pt'} has SHA-256 {digest}, expected {expected_sha}")
+    stage.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source / "init.pt", stage / "init.pt")
+    if sha256(stage / "init.pt") != expected_sha:
+        raise SystemExit("the copied checkpoint does not match its source")
+    for name, new in (("gates.json", "gates_original_protocol.json"), ("pretrain.json", "pretrain.json"),
+                      ("pretrain_history.csv", "pretrain_history.csv"), ("SHA256SUMS", "SHA256SUMS_source")):
+        shutil.copy2(source / name, stage / new)
+    model, _ = g2.load_model_state(cfg, stage / "init.pt", device)
+    tick = time.perf_counter()
+    ok, report = g2.gate_report(model, strategy, cfg, reynolds, reference, target_for(strategy, cfg, reynolds, reference), device, full=True)
+    seconds = time.perf_counter() - tick
+    g2.write_record(stage / "gates.json", {"strategy": strategy, "passed": ok, "amendment": cfg.g2.get("amendment"), **report})
+    g2.write_record(stage / "reuse.json", {"source": str(source),
+                                          "init_sha256": digest, "gate_seconds": seconds, "device": str(device)})
+    print(f"[reuse] {strategy}: {source} verified, gates {'PASS' if ok else 'FAIL'} {report['checks']}", flush=True)
+    write_manifest(stage)
+    return {"passed": ok}
 
 
 def check_lid_layer_target(cfg, reynolds: int) -> dict:
@@ -97,6 +140,11 @@ def pretrain_stage(cfg, strategy, reynolds, seed, reference, device, stage: Path
         print(f"[gate] {strategy} step {step}: {'pass' if ok else 'fail'} {rec['checks']}", flush=True)
         return ok, {"checks": rec["checks"], "field": rec["field"], **({"derivatives": rec["derivatives"]} if "derivatives" in rec else {})}
 
+    if "projection" in target:
+        stage.mkdir(parents=True, exist_ok=True)
+        g2.write_record(stage / "projection.json", target["projection"])
+        np.savez_compressed(stage / "pressure_target.npz", gx=target["gx"].astype(np.float32), gy=target["gy"].astype(np.float32),
+                            gx_momentum=target["gx_momentum"].astype(np.float32), p=target["p"].astype(np.float32))
     info = g2.pretrain(cfg, model, target, device, stage, seed, gate_fn=gate_fn)
     ok, report = g2.gate_report(model, strategy, cfg, reynolds, reference, target, device, full=True)
     g2.save_state(stage / "init.pt", model, step=info["steps"], device=device,
@@ -130,7 +178,8 @@ def probe(cfg, reynolds, seed, reference, device, out: Path, budget_hours: float
     """Seconds per step of pretraining and continuation, the cost of a gate check, and the projection."""
     b = cfg.g2.budget
     result = {"device": str(device), "gpu_name": torch.cuda.get_device_name(0) if device.type == "cuda" else None}
-    for strategy in ("reference", "lid_layer"):
+    trained = pretrain_strategies(cfg)
+    for strategy in trained:
         model = initial_model(cfg, seed, device)
         target = target_for(strategy, cfg, reynolds, reference)
         info = g2.pretrain(cfg, model, target, device, out / strategy, seed, steps=int(b.probe_pretrain_steps))
@@ -151,7 +200,7 @@ def probe(cfg, reynolds, seed, reference, device, out: Path, budget_hours: float
     p = cfg.g2.pretrain
     checks = int(p.max_steps) // int(p.check_every)
     pre = sum(int(p.max_steps) * result[s]["pretrain_seconds_per_step"] + checks * result[s]["gate_check_seconds"] + result[s]["full_gate_seconds"]
-              for s in ("reference", "lid_layer"))
+              for s in trained)
     cont = 3 * int(cfg.training.steps) * result["continuation"]["seconds_per_step"] * 1.15  # 15% for tracking and checkpoints
     result["projection_hours"] = {"pretraining_worst_case": pre / 3600, "continuation": cont / 3600, "overhead": float(b.overhead_hours),
                                   "total_worst_case": (pre + cont) / 3600 + float(b.overhead_hours)}
@@ -174,8 +223,9 @@ def main() -> None:
     parser.add_argument("--config", default="g2_pilot")
     parser.add_argument("--probe", action="store_true", help="timing probe and projection only")
     parser.add_argument("--strategies", type=strategy_list, default=None, help="comma-separated, e.g. reference,random")
-    parser.add_argument("--stage", choices=("all", "init", "continuation"), default="all",
-                        help="init: pretraining, gates and the random initialisation; continuation: requires both gates passed")
+    parser.add_argument("--stage", choices=("all", "init", "continuation", "reuse"), default="all",
+                        help="init: pretraining, gates and the random initialisation; continuation: requires both gates passed; "
+                             "reuse: only the initialisations of g2.reuse_init")
     parser.add_argument("--budget-hours", type=float, default=None, help="hours left for this command (default: g2.budget.gpu_hours)")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("overrides", nargs="*")
@@ -193,9 +243,10 @@ def main() -> None:
     if args.probe:
         result = probe(cfg, int(reynolds), int(seed), reference, device, base.parent / "probe", budget)
         print(json.dumps({k: result[k] for k in ("projection_hours", "budget_hours", "fits")}, indent=1))
-        print(f"PROBE: {result.get('gpu_name')} pretraining {result['reference']['pretrain_seconds_per_step'] * 1e3:.1f} ms/step, "
+        first = pretrain_strategies(cfg)[0]
+        print(f"PROBE: {result.get('gpu_name')} pretraining ({first}) {result[first]['pretrain_seconds_per_step'] * 1e3:.1f} ms/step, "
               f"continuation {result['continuation']['seconds_per_step'] * 1e3:.1f} ms/step, peak "
-              f"{max(result['reference']['pretrain_peak_memory_mb'] or 0, result['continuation']['peak_memory_mb'] or 0):.0f} MB; "
+              f"{max(result[first]['pretrain_peak_memory_mb'] or 0, result['continuation']['peak_memory_mb'] or 0):.0f} MB; "
               f"PROJECTION {result['projection_hours']['total_worst_case']:.2f} h of {budget:.2f} h")
         sys.exit(0 if result["fits"] else 3)
 
@@ -207,8 +258,21 @@ def main() -> None:
 
     strategies = list(args.strategies or cfg.g2.strategies)
     status = {}
+    reuse = cfg.g2.get("reuse_init", None) or {}
+    trained = pretrain_strategies(cfg)
+    for strategy in ("reference", "lid_layer"):
+        if strategy not in reuse and strategy not in trained:
+            raise SystemExit(f"{strategy}: neither pretrained (g2.pretrain_strategies) nor reused (g2.reuse_init)")
     for strategy in ("reference", "lid_layer"):
         stage = base / strategy / "init"
+        if strategy in reuse and not verified(stage):
+            status[strategy] = reuse_stage(cfg, strategy, int(reynolds), reference, device, args.root / reuse[strategy].path,
+                                           reuse[strategy].init_sha256, stage)["passed"]
+            continue
+        if args.stage == "reuse":
+            if strategy in reuse:
+                status[strategy] = json.loads((stage / "gates.json").read_text())["passed"]
+            continue
         if verified(stage):
             status[strategy] = json.loads((stage / "gates.json").read_text())["passed"]
             print(f"[skip] {strategy} init verified, gates {'PASS' if status[strategy] else 'FAIL'}", flush=True)
@@ -217,6 +281,9 @@ def main() -> None:
         else:
             status[strategy] = False
             print(f"[missing] {strategy} init has not been run or does not verify", flush=True)
+    if args.stage == "reuse":
+        print(f"G2 REUSE COMPLETE {status}", flush=True)
+        sys.exit(0 if all(status.values()) else 2)
     # every continuation needs both gates: the comparison is between the three strategies
     if not all(status.values()):
         (base / "GATES_FAILED").write_text(json.dumps(status) + "\n")

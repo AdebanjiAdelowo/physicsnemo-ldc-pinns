@@ -1,0 +1,66 @@
+{
+  "strategy": "reference",
+  "passed": true,
+  "amendment": "R1",
+  "field": {
+    "velocity_rel_l2": 0.01814693948374746,
+    "velocity_rel_l2_core": 0.012001000785894037,
+    "centreline_u_rms_error": 0.0018393871956173297,
+    "centreline_v_rms_error": 0.002747721179189535,
+    "psi_min_over_reference": 1.0055666557789669,
+    "vortex_centre": [
+      0.005078125,
+      0.010546875
+    ],
+    "vortex_centre_reference": [
+      0.0054687500000000005,
+      0.010546875
+    ],
+    "vortex_centre_distance_over_width": 0.0039062500000000035,
+    "v_share_of_velocity_norm": 0.6535080996111597,
+    "v_rms_over_lid": 0.18760858901178998,
+    "no_slip_rms_error_without_corners": 0.02924169628545954,
+    "lid_u_rms_error_without_corners": 0.015849225486945933,
+    "no_slip_rms_error_away_from_lid_corners_r0.02": 0.004874365068858202,
+    "no_slip_rms_error_lid_corner_regions_r0.02": 0.25264078716383553,
+    "no_slip_lid_corner_region_nodes_r0.02": 20,
+    "no_slip_share_of_squared_error_in_lid_corner_regions_r0.02": 0.9725757199869711
+  },
+  "derivatives": {
+    "nodes": 53361,
+    "gradient_rel_l2": 0.018330609103179046,
+    "continuity_ratio": 0.009264325914901375,
+    "continuity_rms": 0.019456752622484655,
+    "momentum_ratio": 0.03487830620490428,
+    "momentum_rms": 0.01156340643563225,
+    "pressure_gradient_rel_l2": 0.029456309725704375
+  },
+  "loss": {
+    "continuity": 1.2855808563472237e-05,
+    "momentum_x": 5.754307921961299e-06,
+    "momentum_y": 3.920117760571884e-06,
+    "u_no_slip": 0.0011837078715325334,
+    "v_no_slip": 0.00010652285345713608,
+    "u_lid": 7.752761066512903e-06,
+    "v_lid": 0.00027457501157186927,
+    "loss": 0.001595088731874057,
+    "loss_standard_error": 0.00012872952640892912,
+    "samples": {
+      "interior": 100000,
+      "boundary": 50000
+    }
+  },
+  "checks": {
+    "velocity_rel_l2": true,
+    "velocity_rel_l2_core": true,
+    "centreline_rms": true,
+    "psi_min_ratio": true,
+    "vortex_centre": true,
+    "no_slip": true,
+    "lid": true,
+    "gradient": true,
+    "continuity": true,
+    "momentum": true,
+    "pressure_gradient": true
+  }
+}

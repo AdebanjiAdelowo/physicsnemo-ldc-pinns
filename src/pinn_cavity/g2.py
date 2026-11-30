@@ -39,7 +39,7 @@ import torch
 from omegaconf import DictConfig
 from torch.optim import Adam, lr_scheduler
 
-from . import engine
+from . import engine, pressure_projection
 from . import lid_layer_fit as llf
 from .diagnostics import LidLayer, primary_vortex, sampled_loss, streamfunction
 from .equations import viscosity
@@ -100,6 +100,34 @@ def lid_layer_target(reference: dict, width: float, lid: float, delta: float, ep
     gx = -d["u"] * d["ux"] + nu * (d["uxx"] + d["uyy"])
     return {"x": x, "y": y, "u": d["u"], "v": zero, "ux": d["ux"], "uy": d["uy"], "vx": zero, "vy": zero, "gx": gx, "gy": zero,
             "delta": delta, "eps": eps}
+
+
+def projected_lid_layer_target(reference: dict, width: float, lid: float, delta: float, eps: float, nu: float, refine: int) -> dict:
+    """``lid_layer_target`` with ``g*`` replaced by its realisable part, the pressure gradient closest to it (G2-R1).
+
+    The projection (``pressure_projection``) is solved on a grid ``refine`` times finer than the
+    reference grid, with ``g*`` in closed form at the edge midpoints, and its gradient is sampled at
+    the reference nodes. The velocity targets are unchanged. ``gx_momentum`` and ``gy_momentum`` keep
+    the original ``g*``; ``projection`` holds the record of the split.
+    """
+    target = lid_layer_target(reference, width, lid, delta, eps, nu)
+    x, y = reference["x"], reference["y"]
+    n = len(x)
+    xf = np.linspace(x[0], x[-1], (n - 1) * refine + 1)
+    yf = np.linspace(y[0], y[-1], (n - 1) * refine + 1)
+    h = float(xf[1] - xf[0])
+    xm = 0.5 * (xf[:-1] + xf[1:])
+    d = lid_layer_derivatives(xm, yf, width, lid, delta, eps)
+    ex = -d["u"] * d["ux"] + nu * (d["uxx"] + d["uyy"])       # g*_x on the x edges
+    ey = np.zeros((len(xf), len(yf) - 1))                      # g*_y = 0 since v = 0
+    split = pressure_projection.project(ex, ey, h)
+    gx, gy = pressure_projection.node_values(split["px"], split["py"])
+    out = dict(target)
+    out["gx_momentum"], out["gy_momentum"] = target["gx"], target["gy"]
+    out["gx"], out["gy"] = gx[::refine, ::refine], gy[::refine, ::refine]
+    out["p"] = split["p"][::refine, ::refine]
+    out["projection"] = {"refine": int(refine), **split["record"]}
+    return out
 
 
 def derivative_mask(x: np.ndarray, y: np.ndarray, width: float, corner_exclusion: float) -> np.ndarray:
@@ -277,6 +305,29 @@ def predict_grid(model, reference: dict, stride: int, device: torch.device) -> d
     return {k: out[:, i].reshape(n, n) for i, k in enumerate("uvp")}
 
 
+NO_SLIP_SIDE_EXCLUSION = 0.02   # G2-R1: the corner radius of the pretraining targets (g2.pretrain.corner_exclusion)
+
+
+def no_slip_split(u: np.ndarray, v: np.ndarray, x: np.ndarray, y: np.ndarray, width: float, lid: float, radius: float) -> dict:
+    """Wall speed RMS on the nodes of ``engine.corner_robust_metrics``, split by distance to the lid corners.
+
+    ``away``: the wall nodes at least ``radius * width`` from both lid corners (the side-wall nodes
+    within that distance below a lid corner are left out; the bottom wall is never within it);
+    ``corner_regions``: the side-wall nodes closer than that, the two corner nodes still excluded.
+    """
+    speed = np.hypot(u, v)
+    keep = llf.lid_corner_mask(x, y, width, radius)
+    walls = np.concatenate([speed[0, :-1], speed[-1, :-1], speed[1:-1, 0]])
+    far = np.concatenate([keep[0, :-1], keep[-1, :-1], keep[1:-1, 0]])
+    tag = f"{radius:g}"
+    return {
+        f"no_slip_rms_error_away_from_lid_corners_r{tag}": float(np.sqrt(np.mean(walls[far] ** 2)) / lid),
+        f"no_slip_rms_error_lid_corner_regions_r{tag}": float(np.sqrt(np.mean(walls[~far] ** 2)) / lid) if (~far).any() else 0.0,
+        f"no_slip_lid_corner_region_nodes_r{tag}": int((~far).sum()),
+        f"no_slip_share_of_squared_error_in_lid_corner_regions_r{tag}": float(np.sum(walls[~far] ** 2) / np.sum(walls**2)) if np.sum(walls**2) > 0 else 0.0,
+    }
+
+
 def field_metrics(u: np.ndarray, v: np.ndarray, reference: dict, width: float, lid: float, stride: int = 1) -> dict:
     """Errors against the reference, recirculation and boundary errors of a velocity field on ``reference[::stride]``."""
     x, y = reference["x"][::stride], reference["y"][::stride]
@@ -303,6 +354,7 @@ def field_metrics(u: np.ndarray, v: np.ndarray, reference: dict, width: float, l
         "v_rms_over_lid": float(np.sqrt(np.mean(v**2)) / lid),
         "no_slip_rms_error_without_corners": robust["no_slip_rms_error_without_corners"],
         "lid_u_rms_error_without_corners": robust["lid_u_rms_error_without_corners"],
+        **no_slip_split(u, v, x, y, width, lid, NO_SLIP_SIDE_EXCLUSION),
     }
 
 
@@ -321,7 +373,8 @@ def derivative_metrics(model, target: dict, nu: float, width: float, lid: float,
     xx, yy = np.meshgrid(x[keep], y[keep], indexing="ij")
     pts = torch.tensor(np.stack([xx.ravel(), yy.ravel()], 1), dtype=torch.float, device=device)
     sel = np.ix_(np.flatnonzero(keep) * stride, np.flatnonzero(keep) * stride)
-    tg = {k: target[k][sel].ravel() for k in ("ux", "uy", "vx", "vy", "gx", "gy")}
+    keys = ("ux", "uy", "vx", "vy", "gx", "gy") + (("gx_momentum", "gy_momentum") if "gx_momentum" in target else ())
+    tg = {k: target[k][sel].ravel() for k in keys}
     rows = {k: [] for k in ("ux", "uy", "vx", "vy", "px", "py", "rx", "ry", "adv_x", "adv_y")}
     for i in range(0, len(pts), 8192):
         d = network_derivatives(model, pts[i : i + 8192], second=True)
@@ -339,7 +392,12 @@ def derivative_metrics(model, target: dict, nu: float, width: float, lid: float,
     p_err = np.sum((n["px"] - tg["gx"]) ** 2 + (n["py"] - tg["gy"]) ** 2)
     p_ref = np.sum(tg["gx"] ** 2 + tg["gy"] ** 2)
     adv = np.sum(n["adv_x"] ** 2 + n["adv_y"] ** 2)
-    return {
+    extra = {}
+    if "gx_momentum" in tg:
+        m_err = np.sum((n["px"] - tg["gx_momentum"]) ** 2 + (n["py"] - tg["gy_momentum"]) ** 2)
+        m_ref = np.sum(tg["gx_momentum"] ** 2 + tg["gy_momentum"] ** 2)
+        extra["pressure_gradient_rel_l2_against_momentum_target"] = float(np.sqrt(m_err / m_ref)) if m_ref > 0 else None
+    return extra | {
         "nodes": int(len(pts)),
         "gradient_rel_l2": float(np.sqrt(grad_err / grad_ref)),
         "continuity_ratio": float(np.sqrt(np.mean(div**2)) / np.sqrt(grad_ref / len(div))),
@@ -348,6 +406,16 @@ def derivative_metrics(model, target: dict, nu: float, width: float, lid: float,
         "momentum_rms": float(np.sqrt(np.mean(n["rx"] ** 2 + n["ry"] ** 2)) * width / lid**2),
         "pressure_gradient_rel_l2": float(np.sqrt(p_err / p_ref)) if p_ref > 0 else None,
     }
+
+
+def no_slip_value(field: dict, gates) -> float:
+    """The wall error the no-slip gate uses: as pre-registered, or with the G2-R1 corner regions left out."""
+    radius = float(gates.get("no_slip_side_exclusion", 0) or 0)
+    if radius == 0:
+        return field["no_slip_rms_error_without_corners"]
+    if radius != NO_SLIP_SIDE_EXCLUSION:
+        raise ValueError(f"no_slip_side_exclusion must be 0 or {NO_SLIP_SIDE_EXCLUSION}, got {radius}")
+    return field[f"no_slip_rms_error_away_from_lid_corners_r{radius:g}"]
 
 
 def gate_report(model, strategy: str, cfg: DictConfig, reynolds: int, reference: dict, target: dict | None, device: torch.device,
@@ -373,7 +441,7 @@ def gate_report(model, strategy: str, cfg: DictConfig, reynolds: int, reference:
             "centreline_rms": max(f["centreline_u_rms_error"], f["centreline_v_rms_error"]) <= g.reference.centreline_rms,
             "psi_min_ratio": abs(f["psi_min_over_reference"] - 1) <= g.reference.psi_min_ratio_tolerance,
             "vortex_centre": f["vortex_centre_distance_over_width"] <= g.reference.vortex_centre_distance,
-            "no_slip": f["no_slip_rms_error_without_corners"] <= g.reference.no_slip_rms,
+            "no_slip": no_slip_value(f, g.reference) <= g.reference.no_slip_rms,
             "lid": f["lid_u_rms_error_without_corners"] <= g.reference.lid_rms,
             "gradient": dm["gradient_rel_l2"] <= g.reference.gradient_rel_l2,
             "continuity": dm["continuity_ratio"] <= g.reference.continuity_ratio,
@@ -388,6 +456,8 @@ def gate_report(model, strategy: str, cfg: DictConfig, reynolds: int, reference:
         fit = llf.fit_lid_layer(reference["x"] if full else x4, reference["y"] if full else y4,
                                 pred["u"] if full else pred["u"][::4, ::4], width, lid, profiles=full)
         metrics["target_rel_l2"] = target_error
+        # diagnostic only (G2-R1), not a gate: the same error in absolute terms
+        metrics["target_rms_error_over_lid"] = float(np.sqrt(np.mean((pred["u"] - u_t) ** 2 + pred["v"] ** 2)) / lid)
         metrics["fit"] = fit
         metrics["derivatives"] = derivative_metrics(model, target, nu, width, lid, device, int(g.derivative_stride), float(g.wall_margin))
         f = metrics["field"]

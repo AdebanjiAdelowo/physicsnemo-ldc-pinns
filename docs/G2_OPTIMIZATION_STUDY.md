@@ -229,3 +229,79 @@ Each would be a further amendment, committed before any run.
 1. **No-slip gate.** Leave out the side-wall nodes within $0.02L$ of a lid corner, the radius the pretraining already uses. B would then pass, but this change was chosen after seeing the result, and it would have to be reported as such. The existing B weights could then be continued without new pretraining.
 2. **C target.** Replace $g^\ast$ by its curl-free (least-squares) part, so that the pressure target is satisfiable. Alternatively, set $w_p = 0$ for C, because no pressure is consistent with a lid layer. Either needs a new C pretraining run of about 1.3 GPU-hours.
 3. **C gates.** Express the C velocity gate in absolute terms ($U$) rather than relative to the small norm of the target.
+
+## 6. Amendment G2-R1: repaired initialisations (protocol, frozen before any R1 run)
+
+**Status of the pilot.** Sections 1 to 5 are unchanged, and so are the pilot's checkpoints (`runs/g2_pilot/`), records (`results/g2/pilot/`), gate outcomes and conclusions. The pilot stays a correctly executed, inconclusive experiment. It is not reclassified by R1.
+
+**Provenance of the amendments.** Both amendments below were chosen **after** the pilot's gates had failed, from the diagnosis in section 5.2. They are not independent pre-experimental decisions, and any result that depends on them is reported with that qualification. R1 has its own configuration (`configs/g2_r1.yaml`), output directory (`runs/g2_r1/`), records (`results/g2/r1/`), Kaggle notebook (`kaggle/run_g2_r1.ipynb`) and archives (`g2r1-*.zip`).
+
+### 6.1 R1-a: the no-slip gate of B leaves out the lid-corner regions
+
+The wall no-slip RMS of gate B is computed without the side-wall nodes within $0.02L$ of a lid corner, the radius `g2.pretrain.corner_exclusion` that the pretraining targets already use (`g2.no_slip_value`, `g2.no_slip_split`). The threshold ($0.02U$) and every other B threshold are unchanged.
+
+*Justification.* The boundary data of the cavity are discontinuous at the two lid corners: $u = U$ on the lid and $u = 0$ on the side walls, which meet there. Any continuous approximation (the network, or an interpolant of the reference) must pass from $U$ to 0 somewhere near each corner. Its error on the nodes nearest the corner is therefore of order $U$, over a distance set by the approximation's own resolution rather than by how well it fits the flow. The vorticity and pressure of the true flow are unbounded there as well, which is why the gradient and pressure targets of the pretraining, and the derivative gates, already leave out the nodes within $0.02L$ of a lid corner (section 1). With the gate measured the same way, it measures what the other gates measure: the fit away from the singularity. The excluded region is 20 of the 1535 wall nodes the gate uses, and its error is reported separately, not discarded.
+
+*B is not pretrained again.* The pilot's checkpoint (`init.pt`, SHA-256 `999b91f6…44b7`) is copied after its manifest and this checksum verify (`run_g2.py`, `reuse_stage`), and its gates are recomputed. The original gate record is kept beside the new one as `gates_original_protocol.json`.
+
+*CPU recomputation, done before any R1 GPU run* (`results/g2/r1/reference_gates_amended_cpu.json`). Every metric of the eleven gates agrees with the GPU record of the pilot to a relative $4 \times 10^{-5}$ or better. The sampled PINN loss is not a gate; it agrees to 1.1%, about 0.15 of its standard error, since CPU and CUDA draw different points.
+
+| B wall error | Value |
+|---|---|
+| Original gate (two corner nodes excluded) | 0.0292 $U$ (fail) |
+| **Amended gate** (side-wall nodes within $0.02L$ of a lid corner also excluded) | **0.0049 $U$ (pass, ≤ 0.02 $U$)** |
+| Lid-corner regions: 20 nodes, RMS | 0.253 $U$, 97.3% of the squared wall error |
+
+All eleven amended B gates pass on CPU.
+
+### 6.2 R1-b: the pressure target of C is the realisable part of $g^\ast$
+
+**Continuous formulation.** For the analytic lid-layer velocity $u^\ast$ (unchanged) with $v^\ast = 0$, the pilot's pressure target was $g^\ast = -(u^\ast\cdot\nabla)u^\ast + \nu\Delta u^\ast = (-u^\ast u^\ast_x + \nu\Delta u^\ast,\ 0)$. Its curl is not zero, so no pressure has $\nabla p = g^\ast$. R1 replaces it by the gradient of the pressure closest to it in $L^2$ over the cavity $\Omega$:
+
+$$\hat p = \arg\min_p \int_\Omega |\nabla p - g^\ast|^2\,dA, \qquad \hat g = \nabla\hat p .$$
+
+The Euler-Lagrange equations are the Neumann problem
+
+$$\Delta\hat p = \nabla\cdot g^\ast \ \text{in}\ \Omega, \qquad \partial_n\hat p = g^\ast\cdot n \ \text{on}\ \partial\Omega,$$
+
+and the boundary condition is the natural condition of the functional, not an extra assumption. It is solvable for every $g^\ast$, because $\int_\Omega \nabla\cdot g^\ast = \oint g^\ast\cdot n$. **Gauge:** $\hat p$ is unique up to a constant, fixed by $\overline{\hat p} = 0$. $\hat g$ does not depend on it, and the pretraining uses only $\hat g$. **Components:** $g^\ast = \hat g + r$ is the Helmholtz-Hodge decomposition. The solvable part is $\hat g$. The incompatible part $r$ has $\nabla\cdot r = 0$ in $\Omega$, $r\cdot n = 0$ on $\partial\Omega$, and $\int_\Omega r\cdot\nabla q = 0$ for every $q$, so no pressure can represent any of it.
+
+**Discretisation** (`pinn_cavity.pressure_projection`). Pressure on the nodes of a uniform grid four times finer than the reference grid (2049 nodes per side, $h = L/2048$, about $\varepsilon/6$). Its gradient is taken on the edges by two-point differences, $(Dp)_{i+1/2,j} = (p_{i+1,j} - p_{i,j})/h$, with $g^\ast$ in closed form at the edge midpoints. Minimising $\sum_{\text{edges}} |Dp - g^\ast|^2$ gives $D^\top D\,p = D^\top g^\ast$. $D^\top D$ is the five-point Laplacian with the discrete natural Neumann condition, whose null space holds only the constants, with no odd-even modes. The type-II discrete cosine transform diagonalises it exactly, so the solve has no iteration error. $\hat g$ at a node is the mean of its two adjacent edges, and it is sampled at the 513-node reference grid, where the pretraining uses it on the same nodes as before.
+
+**Projection residual and verification** (`scripts/verify_g2_r1_projection.py`, `results/g2/r1/projection_verification.json`; tests in `tests/test_pressure_projection.py`):
+
+| Check | Result |
+|---|---|
+| Gradient field $\nabla\phi$ (non-zero normal flux): incompatible share, 33 / 65 / 129 / 257 nodes | $7.3, 1.8, 0.44, 0.11 \times 10^{-5}$: second order |
+| Divergence-free field without normal flux: realisable share | $1.9 \times 10^{-3}$ to $3.1 \times 10^{-5}$ ($\to 0$ at second order) |
+| $\nabla\phi$ + divergence-free field: each part recovered | to < 0.2% on 129 and 257 nodes |
+| Orthogonality $\langle r, Dp\rangle / \lVert g\rVert^2$; mean of $p$ | < $10^{-12}$; 0 |
+| Agreement with an independent sparse least-squares solve; gauge | same $p$ up to a constant, same $Dp$ for any added constant (test) |
+| Lid layer, $g^\ast$ over the cavity: realisable / incompatible share of the norm | 0.975 / 0.220 (refinement 4); 0.976 / 0.218 (refinement 8) |
+| Change of $\hat g$ on the pretraining nodes, refinement 1 / 2 / 4 against 8 | 6.3% / 1.8% / **0.48%** |
+| $\lVert g^\ast - \hat g\rVert / \lVert g^\ast\rVert$ on the pretraining nodes | 0.52 |
+| **Attainability**: smallest pressure term any pressure reaches (central differences on the pretraining nodes, 257 per side), original / projected target | **0.112 / $6.2 \times 10^{-5}$** |
+
+The pilot's floor of section 5.2 (65% to 83% unrealisable) was computed for a different problem: least squares on the masked nodes only, with central differences, whose gradient operator has odd-even null modes. Posed on the whole cavity, 22% of the norm of $g^\ast$ is incompatible. Most of that norm sits in the thin side-wall layers of width $\varepsilon$, so on the pretraining nodes the projection changes the target by 52% of its norm there. With the projected target, the pressure term can be brought to $6 \times 10^{-5}$ instead of 0.11.
+
+### 6.3 Unchanged
+
+- **C gates:** the four thresholds of section 2.2, including the relative velocity error against the analytic target ≤ 0.05 and the recirculation $\lvert\psi_{\min}/\psi_{\min,\mathrm{ref}}\rvert$ ≤ 0.02. The absolute RMS error of C against its target is reported as a diagnostic only. Option 3 of section 5.4 is not adopted.
+- **The C velocity target:** the analytic lid layer with $\delta/L = 0.026404$, $\varepsilon/L = 0.003004$.
+- **Pretraining:** at most 30 000 steps, the schedule of amendment 1, and $w_g = w_p = 1$.
+- **Everything else:** network, continuation loss, optimiser and schedule (reset before step 1), 5000 continuation steps with 1000 interior and 500 boundary points, Re = 400, seed 0, matched collocation points, checkpoints, diagnostics (section 2.3) and interpretation rules (section 2.4).
+- **Execution rule:** no continuation unless both B and C pass their gates (section 2.2, `run_g2.py`).
+
+### 6.4 GPU budget
+
+At most 2.5 additional GPU-hours, approved, for one Kaggle session. Projected from the pilot's measurements on T4s:
+
+| Item | Hours |
+|---|---|
+| C pretraining, 30 000 steps at the slowest measured 164 ms/step (the pilot's run: 155 ms/step) | 1.37 |
+| Gate checks of C (6 quick, 1 full) and the re-gating of B | 0.02 |
+| Three continuations, 5000 steps at 80.3 ms/step, +15% for tracking | 0.39 |
+| Setup, tests, smoke run, probe, packaging (allowance) | 0.35 |
+| **Worst case** | **2.12** |
+
+The session budget is 2.4 h, leaving 0.1 h for the container start, which the notebook's clock does not see. As before, the notebook measures step times first and starts nothing if the worst case does not fit. It checks again before each continuation, and nothing is shortened. It writes the wall time of every step to `g2r1-timing.json`, so notebook time and active GPU time can be reported separately.

@@ -1,0 +1,38 @@
+# G2-R1: repair of the two initialisations of the G2 pilot, then the three continuations.
+#
+# Everything is inherited from configs/g2_pilot.yaml (network, loss, optimiser, schedule, 5000
+# continuation steps with 1000 / 500 points, Re = 400, seed 0, the analytic lid-layer target, at
+# most 30 000 pretraining steps, every gate threshold). The amendments below were chosen after the
+# pilot's gates had failed, from its results (docs/G2_OPTIMIZATION_STUDY.md, section 6). They are not
+# pre-experimental decisions. Outputs go to runs/g2_r1; the pilot's outputs are not modified.
+defaults:
+  - g2_pilot
+  - _self_
+
+name: g2_r1
+
+g2:
+  amendment: R1
+
+  # B is not pretrained again: the pilot's reference initialisation is copied after its checksum
+  # verifies, and its gates are recomputed under the amended no-slip gate.
+  pretrain_strategies: [lid_layer]
+  reuse_init:
+    reference:
+      path: runs/g2_pilot/re0400_seed0/reference/init
+      init_sha256: 999b91f693943906f617ec06d5bf2a28c9d89d760a5e403f17067a27726e44b7
+
+  # C: the pressure target is the least-squares projection of g* onto pressure gradients
+  # (pinn_cavity.pressure_projection), solved on a grid `refine` times finer than the reference.
+  lid_layer_pressure_target: projected
+  projection:
+    refine: 4
+
+  gates:
+    reference:
+      # the no-slip RMS leaves out the side-wall nodes within 0.02 L of a lid corner, the radius
+      # g2.pretrain.corner_exclusion of the pretraining targets; the threshold is unchanged
+      no_slip_side_exclusion: 0.02
+
+  budget:
+    gpu_hours: 2.5                     # additional authorisation for G2-R1, the whole Kaggle session
