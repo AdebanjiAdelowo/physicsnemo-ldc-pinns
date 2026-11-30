@@ -1,0 +1,44 @@
+# G2-R2: the continuations of the random (A) and the reference (B) initialisation only.
+#
+# Inherited from configs/g2_r1.yaml and configs/g2_pilot.yaml: network, PINN loss, optimiser and
+# schedule (reset before step 1), 5000 continuation steps with 1000 interior and 500 boundary points,
+# Re = 400, seed 0, the 513-node reference, B's checkpoint reused after checksum verification, the
+# eleven B gates with the R1 no-slip amendment. The decision to run A and B without C was made after
+# C had failed its gates twice (pilot, R1); see docs/G2_OPTIMIZATION_STUDY.md, section 8.
+defaults:
+  - g2_r1
+  - _self_
+
+name: g2_r2
+
+g2:
+  amendment: R2
+  strategies: [reference, random]     # executed in this order
+  gated_strategies: [reference]       # A and B no longer wait for C; B must still pass all eleven gates
+  pretrain_strategies: []             # no supervised pretraining in R2
+
+  continuation:
+    # independent streams: the initial weights come from the CPU generator seeded with the seed when
+    # the network is built; the collocation points come from the generators re-seeded with
+    # seed + 1000 before step 1, identically for A and B
+    collocation_seed_offset: 1000
+    hash_collocation: true             # running SHA-256 of the points of every step (collocation_hashes.json)
+    checkpoint_list: [0, 10, 50, 100, 250, 500, 1000, 2000, 3000, 4000, 5000]
+    full_state_steps: [0, 10, 50, 100, 250, 500, 1000, 2000, 3000, 4000, 5000]   # model, optimiser, scheduler, RNG at every checkpoint
+    principal_steps: [0, 1000, 3000, 5000]                                       # full G7 fit and derivative metrics, on CPU
+
+  # interpretation rules of section 8.3, registered before the run (used by scripts/analyse_g2.py)
+  r2_rules:
+    accurate_velocity_rel_l2: 0.15    # E <= 0.15 and psi ratio >= 0.8: accurate (section 2.4, outcome A)
+    accurate_psi_ratio: 0.8
+    failed_velocity_rel_l2: 0.6       # E >= 0.6: the random start fails (section 2.4, readings)
+    deteriorated_velocity_rel_l2: 0.30  # E >= 0.30 (section 2.4, outcome B) ...
+    sustained_steps: [4000, 5000]       # ... at both of the last two checkpoints: sustained, not transient
+    lid_distance_fraction: 0.5        # D(final) <= D(0) / 2 and D(final) < E(final) (section 2.4, outcome B)
+    loss_batches: 100                 # paired estimate of L(final) - L(0) on the same 100 draws of 4000 / 2000 points
+    loss_decrease_standard_errors: 2  # the decrease must exceed twice the standard error of the paired difference
+    device_variation: 0.03            # a decisive error within 0.03 of its threshold makes the reading inconclusive
+
+  budget:
+    gpu_hours: 0.75                    # additional authorisation for G2-R2, the whole Kaggle session
+    overhead_hours: 0.15               # setup, tests, smoke run, re-gating, packaging (R1 measured 2.9 min of setup; no pretraining probe here)

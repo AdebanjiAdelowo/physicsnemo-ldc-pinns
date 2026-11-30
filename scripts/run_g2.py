@@ -90,7 +90,14 @@ def target_for(strategy: str, cfg, reynolds: int, reference: dict):
 
 
 def pretrain_strategies(cfg) -> list[str]:
-    return list(cfg.g2.get("pretrain_strategies", None) or ["reference", "lid_layer"])
+    value = cfg.g2.get("pretrain_strategies", None)
+    return ["reference", "lid_layer"] if value is None else list(value)
+
+
+def gated_strategies(cfg) -> list[str]:
+    """The initialisations whose gates must pass before any continuation (G2-R2: the reference one only)."""
+    value = cfg.g2.get("gated_strategies", None)
+    return ["reference", "lid_layer"] if value is None else list(value)
 
 
 def reuse_stage(cfg, strategy, reynolds, reference, device, source: Path, expected_sha: str, stage: Path) -> dict:
@@ -201,7 +208,8 @@ def probe(cfg, reynolds, seed, reference, device, out: Path, budget_hours: float
     checks = int(p.max_steps) // int(p.check_every)
     pre = sum(int(p.max_steps) * result[s]["pretrain_seconds_per_step"] + checks * result[s]["gate_check_seconds"] + result[s]["full_gate_seconds"]
               for s in trained)
-    cont = 3 * int(cfg.training.steps) * result["continuation"]["seconds_per_step"] * 1.15  # 15% for tracking and checkpoints
+    n_cont = len(cfg.g2.strategies)
+    cont = n_cont * int(cfg.training.steps) * result["continuation"]["seconds_per_step"] * 1.15  # 15% for tracking and checkpoints
     result["projection_hours"] = {"pretraining_worst_case": pre / 3600, "continuation": cont / 3600, "overhead": float(b.overhead_hours),
                                   "total_worst_case": (pre + cont) / 3600 + float(b.overhead_hours)}
     result["budget_hours"] = budget_hours
@@ -243,10 +251,11 @@ def main() -> None:
     if args.probe:
         result = probe(cfg, int(reynolds), int(seed), reference, device, base.parent / "probe", budget)
         print(json.dumps({k: result[k] for k in ("projection_hours", "budget_hours", "fits")}, indent=1))
-        first = pretrain_strategies(cfg)[0]
-        print(f"PROBE: {result.get('gpu_name')} pretraining ({first}) {result[first]['pretrain_seconds_per_step'] * 1e3:.1f} ms/step, "
+        first = (pretrain_strategies(cfg) or [None])[0]
+        pre = (f"pretraining ({first}) {result[first]['pretrain_seconds_per_step'] * 1e3:.1f} ms/step, " if first else "no pretraining, ")
+        print(f"PROBE: {result.get('gpu_name')} {pre}"
               f"continuation {result['continuation']['seconds_per_step'] * 1e3:.1f} ms/step, peak "
-              f"{max(result[first]['pretrain_peak_memory_mb'] or 0, result['continuation']['peak_memory_mb'] or 0):.0f} MB; "
+              f"{max((result[first]['pretrain_peak_memory_mb'] or 0) if first else 0, result['continuation']['peak_memory_mb'] or 0):.0f} MB; "
               f"PROJECTION {result['projection_hours']['total_worst_case']:.2f} h of {budget:.2f} h")
         sys.exit(0 if result["fits"] else 3)
 
@@ -260,10 +269,13 @@ def main() -> None:
     status = {}
     reuse = cfg.g2.get("reuse_init", None) or {}
     trained = pretrain_strategies(cfg)
-    for strategy in ("reference", "lid_layer"):
+    gated = gated_strategies(cfg)
+    for strategy in gated:
         if strategy not in reuse and strategy not in trained:
             raise SystemExit(f"{strategy}: neither pretrained (g2.pretrain_strategies) nor reused (g2.reuse_init)")
-    for strategy in ("reference", "lid_layer"):
+    if set(strategies) - set(gated) - {"random"}:
+        raise SystemExit(f"strategies {strategies} include an ungated initialisation; gated: {gated}")
+    for strategy in gated:
         stage = base / strategy / "init"
         if strategy in reuse and not verified(stage):
             status[strategy] = reuse_stage(cfg, strategy, int(reynolds), reference, device, args.root / reuse[strategy].path,
@@ -284,7 +296,7 @@ def main() -> None:
     if args.stage == "reuse":
         print(f"G2 REUSE COMPLETE {status}", flush=True)
         sys.exit(0 if all(status.values()) else 2)
-    # every continuation needs both gates: the comparison is between the three strategies
+    # every continuation needs every gated initialisation to pass (pilot and R1: B and C; R2: B)
     if not all(status.values()):
         (base / "GATES_FAILED").write_text(json.dumps(status) + "\n")
         print(f"GATES FAILED {status}: no continuation is run.", flush=True)

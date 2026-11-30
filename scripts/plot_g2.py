@@ -152,7 +152,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--records", type=Path, default=ROOT / "results" / "g2" / "pilot")
     parser.add_argument("--out", type=Path, default=ROOT / "figures")
-    parser.add_argument("--name", default="g2_pilot", choices=("g2_pilot", "g2_r1"), help="report name and figure prefix")
+    parser.add_argument("--name", default="g2_pilot", choices=("g2_pilot", "g2_r1", "g2_r2"), help="report name and figure prefix")
     args = parser.parse_args()
     for p in plot_all(args.records, args.out, args.name):
         print(p)

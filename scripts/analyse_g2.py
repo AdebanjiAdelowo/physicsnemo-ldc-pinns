@@ -41,7 +41,8 @@ TRAJECTORY_COLUMNS = [
     "strategy", "step", "velocity_rel_l2", "velocity_rel_l2_core", "lid_layer_distance", "delta_over_width", "eps_over_width",
     "psi_min_over_reference", "vortex_x", "vortex_y", "v_share_of_velocity_norm", "loss", *engine.LOSS_TERMS,
     "residual_rms_continuity", "residual_rms_momentum_x", "residual_rms_momentum_y", "no_slip_rms_error_without_corners",
-    "lid_u_rms_error_without_corners",
+    "lid_u_rms_error_without_corners", "no_slip_rms_error_away_from_lid_corners_r0.02", "no_slip_rms_error_lid_corner_regions_r0.02",
+    "v_rms_over_lid", "loss_standard_error",
 ]
 
 
@@ -88,6 +89,9 @@ def checkpoint_diagnostics(model, cfg, reynolds, reference, loss_batches) -> tup
         **unweighted_residuals(model, cfg, reynolds),
         "no_slip_rms_error_without_corners": f["no_slip_rms_error_without_corners"],
         "lid_u_rms_error_without_corners": f["lid_u_rms_error_without_corners"],
+        "no_slip_rms_error_away_from_lid_corners_r0.02": f["no_slip_rms_error_away_from_lid_corners_r0.02"],
+        "no_slip_rms_error_lid_corner_regions_r0.02": f["no_slip_rms_error_lid_corner_regions_r0.02"],
+        "v_rms_over_lid": f["v_rms_over_lid"], "loss_standard_error": loss["loss_standard_error"],
     }
     extra = {"field": f, "cheap_fit": cheap, "loss": loss, "pred": pred}
     return row, extra
@@ -104,9 +108,73 @@ def full_fit(pred, reference, width, lid) -> dict:
     return keep
 
 
-def principal_steps(steps: int) -> tuple[int, ...]:
-    """0, 1000, 2500 and 5000 for the pilot: the start, a fifth, half and the end."""
+def principal_steps(steps: int, cfg=None) -> tuple[int, ...]:
+    """0, 1000, 2500 and 5000 for the pilot: the start, a fifth, half and the end; R2: ``g2.continuation.principal_steps``."""
+    if cfg is not None and cfg.g2.continuation.get("principal_steps", None):
+        return tuple(int(s) for s in cfg.g2.continuation.principal_steps)
     return (0, steps // 5, steps // 2, steps)
+
+
+def paired_loss(cfg, reynolds, models: dict, batches: int, seed: int = 3000) -> dict:
+    """The PINN loss of several networks on the same ``batches`` draws, and paired differences to the first."""
+    out = {k: sampled_loss(m, cfg, reynolds, 4000, 2000, batches, seed=seed, per_batch=True) for k, m in models.items()}
+    keys = list(out)
+    base = np.array(out[keys[0]]["batch_losses"])
+    diffs = {}
+    for k in keys[1:]:
+        d = np.array(out[k]["batch_losses"]) - base
+        diffs[f"{k}_minus_{keys[0]}"] = {"mean": float(d.mean()), "standard_error": float(d.std(ddof=1) / np.sqrt(len(d))),
+                                         "relative_mean": float(d.mean() / base.mean()),
+                                         "terms": {t: out[k][t] - out[keys[0]][t] for t in engine.LOSS_TERMS}}
+    return {"estimates": {k: {kk: vv for kk, vv in v.items() if kk != "batch_losses"} for k, v in out.items()}, "paired": diffs,
+            "batches": batches, "points_per_draw": {"interior": 4000, "boundary": 2000}, "seed": seed}
+
+
+def classify_r2(traj: dict, problems: dict, paired: dict, rules, final: int = 5000) -> dict:
+    """The interpretation rules of section 8.3 (G2-R2), as registered in ``g2.r2_rules``."""
+    def at(s, step, key):
+        return next(r[key] for r in traj[s] if r["step"] == step)
+
+    r = rules
+    eb, pb = at("reference", final, "velocity_rel_l2"), at("reference", final, "psi_min_over_reference")
+    ea, pa = at("random", final, "velocity_rel_l2"), at("random", final, "psi_min_over_reference")
+    d0, d1 = at("reference", 0, "lid_layer_distance"), at("reference", final, "lid_layer_distance")
+    diff = paired["mean"]
+    se = paired["standard_error"]
+    b_accurate = eb <= r.accurate_velocity_rel_l2 and pb >= r.accurate_psi_ratio
+    a_accurate = ea <= r.accurate_velocity_rel_l2 and pa >= r.accurate_psi_ratio
+    a_failed = ea >= r.failed_velocity_rel_l2
+    sustained = all(at("reference", int(s), "velocity_rel_l2") >= r.deteriorated_velocity_rel_l2 for s in r.sustained_steps)
+    lid_approach = d1 <= r.lid_distance_fraction * d0 and d1 < eb
+    loss_decrease = diff < 0 and abs(diff) > r.loss_decrease_standard_errors * se
+    peak = max(traj["reference"], key=lambda row: row["velocity_rel_l2"])
+    margin = r.device_variation
+    near = {"E_B vs 0.15": abs(eb - r.accurate_velocity_rel_l2) < margin, "E_B vs 0.30": abs(eb - r.deteriorated_velocity_rel_l2) < margin,
+            "E_A vs 0.6": abs(ea - r.failed_velocity_rel_l2) < margin, "E_A vs 0.15": abs(ea - r.accurate_velocity_rel_l2) < margin}
+    facts = {"E_B_final": eb, "Psi_B_final": pb, "E_A_final": ea, "Psi_A_final": pa, "D_B_initial": d0, "D_B_final": d1,
+             "loss_B_final_minus_initial": diff, "loss_B_difference_standard_error": se, "B_accurate": b_accurate, "A_accurate": a_accurate,
+             "A_failed": a_failed, "B_sustained_deterioration": sustained, "B_approaches_lid_layer": lid_approach,
+             "B_loss_decreased": loss_decrease, "B_peak_error": peak["velocity_rel_l2"], "B_peak_error_step": peak["step"],
+             "B_transient_deterioration": peak["velocity_rel_l2"] >= r.deteriorated_velocity_rel_l2 and not sustained,
+             "within_device_variation_of_a_threshold": {k: v for k, v in near.items() if v}}
+    reasons = [k for k, v in problems.items() if v]
+    if reasons:
+        reading = "E: inconclusive (" + ", ".join(reasons) + ")"
+    elif b_accurate and a_failed:
+        reading = "A: B remains accurate while A fails (supports an optimisation or initialisation explanation under these conditions)"
+    elif sustained and lid_approach and loss_decrease:
+        reading = "B: B deteriorates towards a lid layer while the loss decreases (supports that the objective can favour inaccurate states)"
+    elif sustained:
+        reading = "C: B deteriorates without approaching a lid layer (investigate the loss terms and the pressure)"
+    elif b_accurate and a_accurate:
+        reading = "D: both networks are accurate"
+    else:
+        reading = "E: inconclusive (ambiguous trajectories)"
+    decisive = {"A": ("E_B vs 0.15", "E_A vs 0.6"), "B": ("E_B vs 0.30",), "C": ("E_B vs 0.30",), "D": ("E_B vs 0.15", "E_A vs 0.15")}
+    letter = reading[0]
+    if letter in decisive and any(near[k] for k in decisive[letter]):
+        reading = f"E: inconclusive (outcome {letter} depends on an error within {margin} of its threshold)"
+    return {"reading": reading, **facts}
 
 
 def classify(traj: dict, rules_seen: dict, final: int = 5000) -> dict:
@@ -150,9 +218,36 @@ def classify(traj: dict, rules_seen: dict, final: int = 5000) -> dict:
     return out
 
 
+def r2_checks(cfg, reynolds, base: Path, trajectories: dict, problems: dict) -> dict:
+    """G2-R2: matched collocation points of A and B, the paired PINN loss of B, and the classification."""
+    out = {}
+    hashes = {s: json.loads((base / s / "continuation" / "collocation_hashes.json").read_text()) for s in ("reference", "random")
+              if (base / s / "continuation" / "collocation_hashes.json").exists()}
+    if len(hashes) == 2:
+        a, b = hashes["random"]["running_digest_at_step"], hashes["reference"]["running_digest_at_step"]
+        out["collocation"] = {"steps_compared": sorted(int(k) for k in a), "identical_at_every_checkpoint": a == b,
+                              "final_digest": b.get(str(cfg.training.steps)), "seeds": [hashes[s]["collocation_seed"] for s in hashes]}
+        problems["collocation points differ"] = not out["collocation"]["identical_at_every_checkpoint"]
+    else:
+        problems["collocation records missing"] = True
+    if not all(s in trajectories for s in ("reference", "random")):
+        out["classification"] = {"reading": "E: inconclusive (" + ", ".join(k for k, v in problems.items() if v) + ")"}
+        return out
+    final = int(cfg.training.steps)
+    models = {}
+    for step in (0, final):
+        models[f"B_step{step}"], _ = g2.load_model_state(cfg, base / "reference" / "continuation" / "checkpoints" / f"step{step:06d}.pt", DEVICE)
+    models["A_step0"], _ = g2.load_model_state(cfg, base / "random" / "continuation" / "checkpoints" / "step000000.pt", DEVICE)
+    models[f"A_step{final}"], _ = g2.load_model_state(cfg, base / "random" / "continuation" / "checkpoints" / f"step{final:06d}.pt", DEVICE)
+    rules = cfg.g2.r2_rules
+    out["paired_loss"] = paired_loss(cfg, reynolds, models, int(rules.loss_batches))
+    out["classification"] = classify_r2(trajectories, problems, out["paired_loss"]["paired"][f"B_step{final}_minus_B_step0"], rules, final)
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--config", default="g2_pilot", choices=("g2_pilot", "g2_r1"))
+    parser.add_argument("--config", default="g2_pilot", choices=("g2_pilot", "g2_r1", "g2_r2"))
     parser.add_argument("--sums", default=None, help="checksum file of the archives (default: g2-SHA256SUMS.txt, or g2r1-SHA256SUMS.txt for g2_r1)")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--archives", type=Path, default=None, help="directory with g2-SHA256SUMS.txt and the g2-*.zip of the session")
@@ -174,7 +269,7 @@ def main() -> None:
     problems = {"gate failed": False, "run incomplete": False, "non-finite values": False}
 
     if args.archives is not None:
-        sums_name = args.sums or ("g2r1-SHA256SUMS.txt" if args.config == "g2_r1" else "g2-SHA256SUMS.txt")
+        sums_name = args.sums or {"g2_r1": "g2r1-SHA256SUMS.txt", "g2_r2": "g2r2-SHA256SUMS.txt"}.get(args.config, "g2-SHA256SUMS.txt")
         sums = (args.archives / sums_name).read_text().splitlines()
         report["verification"]["archives"] = {line.split("  ")[1]: run_g2.sha256(args.archives / line.split("  ")[1]) == line.split("  ")[0]
                                               for line in sums}
@@ -222,7 +317,7 @@ def main() -> None:
             m, _ = g2.load_model_state(cfg, cont / "checkpoints" / f"step{step:06d}.pt", DEVICE)
             row, extra = checkpoint_diagnostics(m, cfg, reynolds, reference, args.loss_batches)
             rows.append({"strategy": strategy, "step": step, **row})
-            if step in principal_steps(int(cfg.training.steps)):
+            if step in principal_steps(int(cfg.training.steps), cfg):
                 principal[step] = {"full_fit": full_fit(extra["pred"], reference, width, lid),
                                    "derivatives_vs_reference": g2.derivative_metrics(m, g2.reference_target(reference, nu), nu, width, lid, DEVICE,
                                                                                      int(cfg.g2.gates.derivative_stride), float(cfg.g2.gates.wall_margin))}
@@ -245,8 +340,12 @@ def main() -> None:
         report["strategies"][strategy] = {"continuation": info, "principal": principal, "cheap_fit_check": cheap_check, "cheap_fit_accepted": cheap_ok,
                                           "minibatch_history": {k: [float(r[k]) if r[k] not in ("", "None") else None for r in history]
                                                                 for k in ("step", "loss", *engine.LOSS_TERMS, "grad_norm", "velocity_rel_l2")}}
-    report["classification"] = classify(trajectories, problems, int(cfg.training.steps)) if all(s in trajectories for s in g2.STRATEGIES) else {
-        "reading": "E: inconclusive (" + ", ".join(k for k, v in problems.items() if v) + ")"}
+    if args.config == "g2_r2":
+        report["r2"] = r2_checks(cfg, reynolds, base, trajectories, problems)
+        report["classification"] = report["r2"]["classification"]
+    else:
+        report["classification"] = classify(trajectories, problems, int(cfg.training.steps)) if all(s in trajectories for s in g2.STRATEGIES) else {
+            "reading": "E: inconclusive (" + ", ".join(k for k, v in problems.items() if v) + ")"}
     report["problems"] = problems
     report["seconds"] = time.perf_counter() - tick_all
     args.out.mkdir(parents=True, exist_ok=True)

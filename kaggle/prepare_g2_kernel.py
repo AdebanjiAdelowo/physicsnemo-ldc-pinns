@@ -18,7 +18,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 NOTEBOOK = HERE / "run_g2.ipynb"
-SLUGS = {"run_g2.ipynb": "g2", "run_g2_r1.ipynb": "g2-r1"}
+SLUGS = {"run_g2.ipynb": "g2", "run_g2_r1.ipynb": "g2-r1", "run_g2_r2.ipynb": "g2-r2"}
+MODE_NOTEBOOK = {"PILOT": "run_g2.ipynb", "R1": "run_g2_r1.ipynb", "R2": "run_g2_r2.ipynb"}
 
 
 def parametrise(cell: str, settings: dict) -> str:
@@ -33,7 +34,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--ref", required=True, help="full commit SHA, pushed to GitHub")
     parser.add_argument("--notebook", choices=tuple(SLUGS), default=NOTEBOOK.name)
-    parser.add_argument("--mode", choices=("PROBE_ONLY", "PILOT", "R1", "RESUME"), default="PROBE_ONLY")
+    parser.add_argument("--mode", choices=("PROBE_ONLY", "PILOT", "R1", "R2", "RESUME"), default="PROBE_ONLY")
     parser.add_argument("--kernel-source", action="append", default=[], help="kernel whose output is attached as input (repeatable)")
     parser.add_argument("--budget-hours", type=float, default=3.0)
     parser.add_argument("--user", default="adebanjiadelowo")
@@ -41,7 +42,7 @@ def main() -> None:
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", args.ref):
         raise SystemExit("--ref must be a full 40-character commit SHA")
-    if (args.mode == "R1") != (args.notebook == "run_g2_r1.ipynb") and args.mode not in ("PROBE_ONLY", "RESUME"):
+    if args.mode in MODE_NOTEBOOK and MODE_NOTEBOOK[args.mode] != args.notebook:
         raise SystemExit(f"mode {args.mode} does not belong to {args.notebook}")
     notebook = HERE / args.notebook
     nb = json.loads(notebook.read_text())

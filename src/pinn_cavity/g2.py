@@ -29,6 +29,7 @@ optimiser and scheduler, after re-seeding so that every strategy draws the same 
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import math
 import time
@@ -523,6 +524,8 @@ def load_model_state(cfg: DictConfig, path: Path, device: torch.device):
 
 def checkpoint_steps(cfg: DictConfig) -> list[int]:
     c = cfg.g2.continuation
+    if c.get("checkpoint_list", None):
+        return sorted({int(s) for s in c.checkpoint_list if int(s) <= cfg.training.steps})
     steps = set(range(0, int(c.dense_until) + 1, int(c.dense_every))) | set(range(0, cfg.training.steps + 1, int(c.sparse_every)))
     return sorted(s for s in steps if s <= cfg.training.steps)
 
@@ -547,6 +550,9 @@ def continue_pinn(cfg: DictConfig, reynolds: int, seed: int, model, run_dir: Pat
     stride = max(1, (cfg.reference.grid - 1) // 128)
     keep = set(checkpoint_steps(cfg))
     full_states = {int(s) for s in c.full_state_steps}
+    # G2-R2: a running SHA-256 of the collocation points of every step; reads the points only, draws nothing
+    hasher = hashlib.sha256() if c.get("hash_collocation", False) else None
+    hashes = {}
     ckpt_dir = run_dir / "checkpoints"
     model.train()
     save_state(ckpt_dir / "step000000.pt", model, optimizer, scheduler, 0, device)
@@ -560,6 +566,9 @@ def continue_pinn(cfg: DictConfig, reynolds: int, seed: int, model, run_dir: Pat
         optimizer.zero_grad()
         bc_data = cavity.sample_boundary(cfg.training.boundary_points, device)
         int_data = cavity.sample_interior(cfg.training.interior_points, device)
+        if hasher is not None:
+            for t in (bc_data["x"], bc_data["y"], int_data["x"], int_data["y"]):
+                hasher.update(t.detach().to("cpu", torch.float32).contiguous().numpy().tobytes())
         terms = engine.loss_terms(model, phy_inf, cavity, bc_data, int_data, cfg.problem.lid_velocity)
         loss = sum(terms[name] for name in engine.LOSS_TERMS)
         lr_now = optimizer.param_groups[0]["lr"]
@@ -582,6 +591,8 @@ def continue_pinn(cfg: DictConfig, reynolds: int, seed: int, model, run_dir: Pat
             engine.synchronise(device)
             row["elapsed_seconds"] = time.perf_counter() - start
             history.append(row)
+        if hasher is not None and (i in keep or i == steps):
+            hashes[i] = hasher.copy().hexdigest()
         if i in keep:
             tick = time.perf_counter()
             if i in full_states:
@@ -595,6 +606,9 @@ def continue_pinn(cfg: DictConfig, reynolds: int, seed: int, model, run_dir: Pat
         writer = csv.DictWriter(f, fieldnames=CONTINUATION_FIELDS)
         writer.writeheader()
         writer.writerows(history)
+    if hasher is not None:
+        write_record(run_dir / "collocation_hashes.json", {"algorithm": "sha256 over float32 bytes of boundary x, y and interior x, y of each step, in order",
+                                                           "collocation_seed": collocation_seed, "running_digest_at_step": hashes})
     return {
         "steps": steps,
         "seconds": seconds,
@@ -604,6 +618,7 @@ def continue_pinn(cfg: DictConfig, reynolds: int, seed: int, model, run_dir: Pat
         "collocation_seed": collocation_seed,
         "collocation": {"interior_points": int(cfg.training.interior_points), "boundary_points": int(cfg.training.boundary_points),
                         "sampler": "engine.Cavity (physicsnemo.mesh, uniform on cells)", "reseeded_before_step_1": True},
+        "collocation_digest_final": hashes.get(steps) if hasher is not None else None,
         "final_loss": history[-1]["loss"],
         "final_loss_terms": {n: history[-1][n] for n in engine.LOSS_TERMS},
     }

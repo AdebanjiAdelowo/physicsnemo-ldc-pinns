@@ -364,3 +364,80 @@ The value of $\varepsilon$ comes from the pre-registered rule (section 2.1): the
 - The repaired B initialisation passes every gate of the amended protocol, on GPU and CPU (finding F25 stands).
 - The projection of $g^\ast$ is correct and verified. It reduces the attainable floor of the pressure term from 0.112 to $6 \times 10^{-5}$, but a network trained 30 000 steps on the projected target still fails the C gates.
 - Research questions 2 to 5 remain unanswered, and nothing here bears on whether the PINN loss is degenerate.
+
+## 8. Amendment G2-R2: continuations of A and B only (protocol, frozen before the R2 run)
+
+**Status of the earlier experiments.** The pilot (sections 1 to 5) and G2-R1 (sections 6 and 7) are unchanged, together with their protocols, checkpoints, gate records, projection code, timings, classifications and conclusions. Both remain inconclusive.
+
+**Provenance.** The decision to run A and B without C was made **after** C had failed its gates twice (pilot, R1). The section 2.2 rule that every continuation waits for both gates is lifted for R2 only. R2 has its own configuration (`configs/g2_r2.yaml`), output directory (`runs/g2_r2/`), records (`results/g2/r2/`), notebook (`kaggle/run_g2_r2.ipynb`) and archives (`g2r2-*.zip`).
+
+**Research question.** Does the PINN objective of the example preserve a sufficiently accurate reference-initialised network, and how does that trajectory compare with a matched randomly initialised one? Whether training escapes from, or persists near, a lid-layer initialisation (research question 4, outcomes C and D of section 2.4) remains untested.
+
+### 8.1 Initialisation B
+
+The pilot's checkpoint is reused without new pretraining: `init.pt`, SHA-256 `999b91f6…44b7`, verified against its manifest and this value before use (`reuse_stage`). Its eleven gates, with the R1 no-slip amendment and unchanged thresholds, were recomputed on CPU under the R2 configuration before the run (`results/g2/r2/reference_gates_amended_cpu.json`), and all pass:
+
+- wall no-slip: 0.0049 $U$ amended, 0.0292 $U$ by the original protocol; the 20 corner-region nodes: 0.253 $U$, 97.3% of the squared wall error;
+- pressure gradient against $g^\ast$ of the reference: 0.029; momentum ratio 0.035; continuity ratio 0.009; gradient error 0.018;
+- velocity error 0.018 (whole cavity) and 0.012 (core).
+
+The GPU session verifies the checksum and recomputes the gates again before any continuation, and stops if any gate fails.
+
+### 8.2 Continuations
+
+There are exactly two runs: **A** (`random`, the initial weights of `engine.train_run` for seed 0) and **B** (`reference`). Both use Re = 400, seed 0, the 6 × 512 SiLU network, 5000 steps of 1000 interior and 500 boundary points, the PINN loss, optimiser and learning-rate schedule of the example (new Adam and scheduler before step 1), and the 513-node reference. One Kaggle T4.
+
+**Independent random streams, matched points.** The initial weights come from the CPU generator, seeded with the seed when the network is built. The collocation points come from the generators re-seeded with seed + 1000 before step 1, identically for A and B (the pilot used seed + 0). The sampling distribution is unchanged. The continuation keeps a running SHA-256 of the float32 coordinates of every step's points and records it at every checkpoint (`collocation_hashes.json`). Hashing only reads the points, and a test shows it leaves the trajectory bit-identical. The analysis requires the A and B digests to be identical at every checkpoint.
+
+**Records.** Model, optimiser, scheduler and RNG states at steps 0 (before any update), 10, 50, 100, 250, 500, 1000, 2000, 3000, 4000 and 5000. The minibatch loss, its seven terms and the parameter-gradient norm are logged every 50 steps, and the velocity error on a 129-node subgrid every 250 steps (on GPU, inexpensive). Runtime and peak memory are recorded per run.
+
+**CPU analysis** (`scripts/analyse_g2.py --config g2_r2`), on fixed points, at every checkpoint:
+
+- velocity error, whole cavity and core;
+- distance to the closest lid-layer field (cheap fit, section 2.3);
+- $\psi_{\min}$ ratio, vortex centre, share and RMS of $v$;
+- the PINN loss and its terms on 25 fixed draws (seed 3000);
+- unweighted residuals on the 128 × 128 cell centres;
+- wall and lid errors, with and without the lid-corner regions.
+
+At steps 0, 1000, 3000 and 5000 it also runs the full G7 fit and computes the derivative metrics against the reference: pressure gradient against $g^\ast$, the momentum and continuity ratios.
+
+### 8.3 Interpretation rules (registered before the run; `g2.r2_rules`, `analyse_g2.classify_r2`)
+
+Notation as in section 2.4; "final" is step 5000. The thresholds are those of section 2.4 wherever they exist.
+
+- **B accurate:** $E_B \le 0.15$ and $\Psi_B \ge 0.8$. **A accurate:** the same for A. **A failed:** $E_A \ge 0.6$.
+- **Sustained deterioration of B:** $E_B \ge 0.30$ at both steps 4000 and 5000. A higher error at an earlier step alone is reported as transient.
+- **B approaches a lid layer:** $D_B(5000) \le D_B(0)/2$ and $D_B(5000) < E_B(5000)$.
+- **The loss of B decreased:** on the same 100 draws of 4000 interior and 2000 boundary points (seed 3000), the paired mean of $\mathcal{L}_B(5000) - \mathcal{L}_B(0)$ is negative and larger in magnitude than twice its standard error. The single-batch training records are not used for this.
+
+| Reading | Rule |
+|---|---|
+| **A**: B stays accurate, A fails | B accurate and A failed |
+| **B**: B deteriorates towards a lid layer | sustained, approaches a lid layer, and the loss decreased |
+| **C**: B deteriorates without approaching a lid layer | sustained, and not reading B. The loss terms, the pressure adjustment and the corner regions are examined, and this is not classed as lid-layer attraction |
+| **D**: both accurate | B accurate and A accurate |
+| **E**: inconclusive | otherwise; or a check failed (gate, checksum, incomplete or non-finite run, non-identical points); or the reading depends on a velocity error within 0.03 (the device variation of G1) of its threshold |
+
+Readings: A supports an optimisation or initialisation explanation under these conditions, but does not show that the loss is well posed or free of degeneracy. B supports that the objective and these dynamics can favour physically inaccurate states, but shows no global optimality or stability. With one seed, every reading is at most SUPPORTED BUT LIMITED. The C-specific questions remain untested whatever A and B show.
+
+The analysis also separates the following effects, without changing the reading:
+
+- **Stochastic fluctuations:** minibatch history against the fixed-point loss.
+- **Corner effects:** wall error with and without the corner regions, and the lid term.
+- **Pressure adjustment:** pressure-gradient error and momentum ratio at the principal steps.
+- **Changes in individual loss terms:** the paired difference per term.
+- **Movement towards a lid layer:** $D$, $\delta$, $\varepsilon$ and the share of $v$.
+
+### 8.4 GPU budget
+
+At most 0.75 additional GPU-hours, approved, for one Kaggle session with a 0.65 h notebook budget, leaving 0.1 h for the container start. Projected from the measured continuation step times (71.5 to 80.3 ms/step on T4s):
+
+| Item | Hours |
+|---|---|
+| Two continuations, 5000 steps at 80.3 ms/step, +15% for tracking, hashing and checkpoints | 0.26 |
+| Setup, tests, smoke run, probe, re-gating of B, initial gates of A, packaging (R1 measured 2.9 min of setup) | 0.15 |
+| **Projected notebook total** | **0.41** |
+| Container start, not seen by the notebook | about 0.05 to 0.1 |
+
+The notebook measures step times first and does not start if the two continuations do not fit. It checks again before each run, never shortens a run, and writes the wall time of every step to `g2r2-timing.json`.

@@ -49,7 +49,8 @@ class LidLayer(torch.nn.Module):
 
 
 def sampled_loss(
-    model, cfg: DictConfig, reynolds: float, interior: int, boundary: int, batches: int, seed: int, device=torch.device("cpu")
+    model, cfg: DictConfig, reynolds: float, interior: int, boundary: int, batches: int, seed: int, device=torch.device("cpu"),
+    per_batch: bool = False,
 ) -> dict:
     """The seven loss terms and their sum, averaged over ``batches`` independent draws of points.
 
@@ -70,6 +71,8 @@ def sampled_loss(
     out["loss"] = float(totals.mean())
     out["loss_standard_error"] = float(totals.std(ddof=1) / np.sqrt(batches)) if batches > 1 else None
     out["samples"] = {"interior": interior * batches, "boundary": boundary * batches}
+    if per_batch:   # the total of each draw, for paired comparisons on the same points (G2-R2)
+        out["batch_losses"] = [float(v) for v in totals]
     return out
 
 
