@@ -2,7 +2,7 @@
 
 What the evidence in this repository does not yet cover, ordered by how much each gap limits the conclusions. Findings F1 to F17 refer to [SCIENTIFIC_AUDIT.md](SCIENTIFIC_AUDIT.md).
 
-Status: **DONE** means run and reported. **PENDING** means fully specified, with commands that exist in this repository. **NOT IMPLEMENTED** means a design only, with no code. G1 ([FULL_BUDGET_STUDY.md](FULL_BUDGET_STUDY.md)) and G7 ([LID_LAYER_STUDY.md](LID_LAYER_STUDY.md)) have been run; none of the others has.
+Status: **DONE** means run and reported. **PENDING** means fully specified, with commands that exist in this repository. **NOT IMPLEMENTED** means a design only, with no code. G1 ([FULL_BUDGET_STUDY.md](FULL_BUDGET_STUDY.md)) and G7 ([LID_LAYER_STUDY.md](LID_LAYER_STUDY.md)) are complete. G2 includes a completed A/B comparison and unresolved C-specific questions.
 
 ## Budgets that must not be conflated
 
@@ -93,10 +93,11 @@ python -m pytest -q
 
 `audit.py --studies full` gives the low-variance loss and the corner-robust metrics of every run. Compare those losses with the lid-layer losses in `results/audit/audit.json` (F1) to see whether the upstream budget reaches the low-loss region at all.
 
-## G2. Optimisation failure or loss degeneracy: INCONCLUSIVE (pilot and amendment R1 run on Kaggle; B passes the amended gates, C fails twice, no continuation)
+## G2. Optimisation failure or loss degeneracy: PARTIAL
 
-**Status.** The pilot (Re = 400, seed 0, random, reference and lid-layer starts, 5000 PINN steps at the reduced budget on CUDA) is implemented, tested on CPU and pre-registered in [G2_OPTIMIZATION_STUDY.md](G2_OPTIMIZATION_STUDY.md), sections 1 and 2. It has not yet run. The design below is the original plan.
+The pilot and R1 stopped before continuation and remain inconclusive. R1 amended the wall no-slip gate around the lid corners and projected C’s pressure target. B passed the amended gates and C failed again. The A/B-only R2 design was frozen after those two C failures. R2 compares a random start and an accurate reference start on matched collocation points at Re = 400, seed 0. See the [G2 study](G2_OPTIMIZATION_STUDY.md#9-g2-r2-execution-and-independent-cpu-verification).
 
+### Original design
 
 **Question.** At Re = 100 and 400, is the exact solution reachable and stable under this loss with this network, or does training from it drift away?
 
@@ -180,6 +181,6 @@ The recipe keeps the last iterate. `full/re0010_seed2` ends on a loss spike (err
 ## Order of work
 
 1. G1: done and verified.
-2. G7: done. G2: decide between an optimisation failure and loss degeneracy.
+2. G7 is complete. G2-R2 covers objective reduction from an accurate start at one Reynolds number and seed. Replication and the C-specific questions remain open.
 3. G3 (A1, A2 first): tests the cause, after approval of the methodological change.
 4. G4, G5, G6: strengthen secondary points.

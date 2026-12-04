@@ -381,6 +381,12 @@ At the budget of the example (`configs/full.yaml`):
 - **The networks are close to the lid-layer family, but not members of it.** At $\mathrm{Re} = 100$ and $400$ every network that did not collapse is 2.6 to 8.3 times closer to its closest lid-layer field than to the reference, while the reference flow is 0.72 to 0.80 from the family. The networks carry 1% to 18% of their velocity in $v$, against 57% to 66% in the reference. They are not lid-layer fields: 13% to 28% of $u$ remains unexplained, and the slow motion in the central part of the cavity matches neither the family nor the reference. At $\mathrm{Re} = 400$ each network's loss is 43 to 372 times that of a lid-layer field next to it. These are measurements of where training ends; they do not show why it ends there.
 - **No collapse.** None of the nine networks has a saturated hidden layer, and no training record has vanishing residuals. The collapse of the reduced study is not reproduced, which does not rule it out at this budget: zero events in nine runs is consistent with a per-run probability of up to 0.28.
 
+### Continuation from an accurate cavity flow
+
+At $\mathrm{Re}=400$, the PhysicsNeMo architecture represented the reference flow to 1.8% relative velocity error after supervised fitting. With the original PINN objective and fresh Adam state, continuing that network for 5000 steps increased the error to 80.7% while reducing the paired mean loss from $1.523 \times 10^{-3}$ to $1.048 \times 10^{-3}$. A random start trained on the same collocation points ended at 89.7% error. The reference-start continuation substantially weakened circulation and moved closer to the analytical lid-layer family. These results cover a single seed and Reynolds number. See the [continuation study](docs/G2_OPTIMIZATION_STUDY.md#9-g2-r2-execution-and-independent-cpu-verification).
+
+![Velocity error at the recorded continuation steps for both initializations](figures/g2/r2/reference_error.png)
+
 ## Limitations
 
 - Three seeds per Reynolds number in each study. The spread over seeds describes these runs; it is not an estimate of a population variance.

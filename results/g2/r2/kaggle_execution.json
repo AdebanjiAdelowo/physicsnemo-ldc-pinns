@@ -1,0 +1,119 @@
+{
+  "kernel": "adebanjiadelowo/physicsnemo-ldc-pinns-g2-r2-r2-4b850cd",
+  "last_run_utc": "2026-11-30T13:55:14.083Z",
+  "worker_status": "COMPLETE",
+  "log_name": "physicsnemo-ldc-pinns-g2-r2-r2-4b850cd.log",
+  "log_sha256": "eaf231154d369ccf9fa89ac0a1b9aee7805e6f22a01ed8baa828b472016ad439",
+  "log_excerpts": [
+    {
+      "stream_name": "stdout",
+      "time": 18.250511809,
+      "data": "commit 4b850cd22c10a5a4fbe13f88d1d018f2234c25fb\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 220.224396924,
+      "data": "[continuation] reference: 20 steps, 0.0 min, final loss 4.515e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 220.42677102,
+      "data": "[continuation] reference: 20 steps, 0.0 min, final loss 4.515e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 220.625527192,
+      "data": "[continuation] random: 20 steps, 0.0 min, final loss 4.747e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 220.626576759,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 220.828067392,
+      "data": "[continuation] random: 20 steps, 0.0 min, final loss 4.747e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 220.828098066,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 487.243640426,
+      "data": "[reuse] reference: /kaggle/working/physicsnemo-ldc-pinns/runs/g2_pilot/re0400_seed0/reference/init verified, gates PASS {'velocity_rel_l2': True, 'velocity_rel_l2_core': True, 'centreline_rms': True, 'psi_min_ratio': True, 'vortex_centre': True, 'no_slip': True, 'lid': True, 'gradient': True, 'continuity': True, 'momentum': True, 'pressure_gradient': True}\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 487.44607116,
+      "data": "[reuse] reference: /kaggle/working/physicsnemo-ldc-pinns/runs/g2_pilot/re0400_seed0/reference/init verified, gates PASS {'velocity_rel_l2': True, 'velocity_rel_l2_core': True, 'centreline_rms': True, 'psi_min_ratio': True, 'vortex_centre': True, 'no_slip': True, 'lid': True, 'gradient': True, 'continuity': True, 'momentum': True, 'pressure_gradient': True}\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 499.844403452,
+      "data": "[skip] reference init verified, gates PASS\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 500.046643192,
+      "data": "[skip] reference init verified, gates PASS\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 880.353452965,
+      "data": "[continuation] reference: 5000 steps, 6.3 min, final loss 8.105e-04\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 880.563264831,
+      "data": "[continuation] reference: 5000 steps, 6.3 min, final loss 8.105e-04\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 880.810271765,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 881.013605319,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 897.256564333,
+      "data": "[skip] reference init verified, gates PASS\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 897.459591268,
+      "data": "[skip] reference init verified, gates PASS\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 1282.058335289,
+      "data": "[continuation] random: 5000 steps, 6.4 min, final loss 9.550e-03\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 1282.265651063,
+      "data": "[continuation] random: 5000 steps, 6.4 min, final loss 9.550e-03\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 1282.500213269,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 1282.702706477,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 1292.068575074,
+      "data": "Elapsed: 0.36 h. MODE R2. STATUS complete.\n"
+    }
+  ]
+}

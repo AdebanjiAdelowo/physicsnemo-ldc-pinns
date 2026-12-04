@@ -441,3 +441,108 @@ At most 0.75 additional GPU-hours, approved, for one Kaggle session with a 0.65 
 | Container start, not seen by the notebook | about 0.05 to 0.1 |
 
 The notebook measures step times first and does not start if the two continuations do not fit. It checks again before each run, never shortens a run, and writes the wall time of every step to `g2r2-timing.json`.
+
+## 9. G2-R2 execution and independent CPU verification
+
+The Kaggle worker ran the frozen commit `4b850cd22c10a5a4fbe13f88d1d018f2234c25fb` on 2026-11-30. Its execution log records all eleven B gates passing before either continuation. The two continuation commands took 397.3 s (B) and 401.9 s (A), and the notebook timing record reports 1282.6 s (0.356 h). The log reaches “G2 RUN COMPLETE” at about 1283 s and prints the packaging summary at about 1292 s. The notebook record measures wall time inside the notebook. The container start and account quota charge have different boundaries. See [execution excerpts](../results/g2/r2/kaggle_execution.json) and [timing record](../results/g2/r2/g2r2-timing.json).
+
+The CPU verifier hashes each outer zip, compares every archived member against the extracted local copy, and checks the four internal manifests before loading checkpoint tensors. Each arm has the same 11 registered checkpoints, ends at exactly step 5000 and has matching cumulative collocation hashes at steps 10 through 5000. The step-zero tensors match the recorded initialization and the states contain a fresh Adam optimizer and a fresh LambdaLR scheduler with the registered decay. R2 inherits the 6 × 512 SiLU model, initial learning rate and per-step decay from the example. Both the continuation and the CPU reevaluation use the original seven-term loss in `engine.loss_terms`, with the signed-distance weighting on PDE residuals and the original lid weighting. The independently recomputed B gates use the R1 corner amendment. The original wall-error record remains available alongside them.
+
+### 9.1 Reproduction
+
+Restore the three zip archives and the outer checksum manifest. Verify the outer checksums, then extract the archives at the repository root so they populate the ignored `runs/g2_r2/` directory. From the repository root, using the locked Python environment:
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python scripts/verify_g2_r2.py --archives "$ARCHIVE_DIR" --threads 2
+python scripts/plot_g2_r2.py
+pytest -q
+```
+
+The verifier is CPU-only. Its `weights_only=True` loader uses the existing restricted NumPy allowlist for the checkpoint RNG state. [Checkpoint metrics](../results/g2/r2/verified_checkpoints.csv), [paired draws](../results/g2/r2/paired_draws.csv), [profiles and verification](../results/g2/r2/independent_verification.json), and [plot fields](../results/g2/r2/verified_fields.npz) retain inputs to every figure. The original R2 analysis remains in [g2_r2.json](../results/g2/r2/g2_r2.json). Figure fields use a regular stride-four subset of the reference grid and full-resolution centerlines. The fits and numerical metrics use the full grid where specified.
+
+### 9.2 Fitting and paired sampling
+
+The supplementary fits use the G7 analytical field and its bounded least-squares objective in log-parameters, 24 starts, profile intervals and the original identifiability labels. The equal-weight horizontal fit includes every node of the 513 × 513 grid, as in the main G7 comparison. The fit score includes both horizontal mismatch and the entire vertical component because the analytical field has zero vertical velocity. Corner masking for the B wall gate is a distinct calculation. The trajectory CSV includes both the registered inexpensive fit and the full G7 fit, along with the component discrepancies, vortex diagnostics and pressure-gradient and residual comparisons.
+
+For the loss comparison, both B checkpoints receive the same sampled tensors of 4000 interior and 2000 boundary points in each of 100 CPU draws. A and B endpoints are also evaluated on the registered draws. The uncertainty unit is one whole draw. This preserves the within-draw dependence from the geometry sampler and boundary normalization, and avoids treating points within a draw as independent replicates. The reported SE is the sample standard deviation of paired differences divided by the square root of the number of draws, under the sampling design that uses successive pseudorandom draws. The leave-one-draw-out range and lag-one correlation check sensitivity to individual draws and serial dependence. Seed 3001 provides a fresh set of evaluation draws with the same checkpoints. This checks Monte Carlo reproducibility while leaving training-seed variability unresolved. The SE is used for the protocol's descriptive decision rule.
+
+### 9.3 Results and registered reading
+
+| Arm | Step | Reference error | Registered distance | G7 distance | Recirculation / reference | Vertical RMS / U | Loss (25 draws) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A | 0 | 1 | 88.62 | 88.62 | 0.0005005 | 3.282e-05 | 0.5049 |
+| A | 10 | 1.196 | 0.4013 | 0.4013 | -0.004067 | 0.0009025 | 0.2736 |
+| A | 50 | 1.381 | 0.2542 | 0.2516 | 0.07131 | 0.001971 | 0.1415 |
+| A | 100 | 0.9356 | 0.8694 | 0.8666 | 1.452 | 0.0706 | 0.1429 |
+| A | 250 | 0.8825 | 0.2374 | 0.2374 | 0.1263 | 0.01083 | 0.03415 |
+| A | 500 | 0.9525 | 0.3495 | 0.3495 | -0.0009916 | 0.003036 | 0.02866 |
+| A | 1000 | 0.8429 | 0.2616 | 0.2603 | 0.204 | 0.003299 | 0.03365 |
+| A | 2000 | 0.817 | 0.4234 | 0.4225 | 0.5527 | 0.003099 | 0.03445 |
+| A | 3000 | 0.8884 | 0.2058 | 0.2058 | -1.444e-05 | 0.001628 | 0.01158 |
+| A | 4000 | 0.8951 | 0.1696 | 0.1696 | -2.37e-05 | 0.002913 | 0.00779 |
+| A | 5000 | 0.8968 | 0.2546 | 0.2546 | -0.0005945 | 0.002811 | 0.01836 |
+| B | 0 | 0.01815 | 0.8044 | 0.8043 | 1.006 | 0.1876 | 0.001595 |
+| B | 10 | 2.963 | 0.8214 | 0.8214 | 0.00416 | 0.6773 | 0.8822 |
+| B | 50 | 1.236 | 0.1878 | 0.1878 | 0.1486 | 0.03626 | 0.04004 |
+| B | 100 | 0.9899 | 0.1897 | 0.1897 | 0.03826 | 0.02014 | 0.01764 |
+| B | 250 | 0.8865 | 0.2099 | 0.2099 | 0.01257 | 0.01644 | 0.01005 |
+| B | 500 | 0.8701 | 0.2477 | 0.2477 | -3.568e-05 | 0.01588 | 0.007647 |
+| B | 1000 | 0.8468 | 0.2354 | 0.2354 | 0.001354 | 0.01362 | 0.003523 |
+| B | 2000 | 0.8342 | 0.2483 | 0.2482 | 0.09676 | 0.01445 | 0.001953 |
+| B | 3000 | 0.8164 | 0.2565 | 0.2565 | 0.06371 | 0.01765 | 0.001285 |
+| B | 4000 | 0.7976 | 0.2738 | 0.2737 | 0.2056 | 0.01842 | 0.001084 |
+| B | 5000 | 0.8067 | 0.254 | 0.2538 | 0.09574 | 0.02224 | 0.001009 |
+
+The independent recomputation gives **Reading B** under section 8.3. B rose from 1.81% error to 79.76% at step 4000 and 80.67% at step 5000. Both deciding errors exceed 0.30 by more than the 0.03 margin. B’s registered distance falls from 0.8044 to 0.254, less than half its initial distance and below its final reference error. Its loss reduction clears the registered decision rule. The largest absolute difference from the original CPU record across the endpoint criteria and paired loss statistics is 0.
+
+The supplementary G7 scores for B are 0.8043 initially and 0.2538 finally. The two fitting procedures agree on the direction and approximate magnitude of the change in resemblance. The maximum absolute cheap-versus-full score discrepancies are 0.002749 for A and 0.0001657 for B. Fit parameters can be more sensitive than distance. The profile labels across all 22 fits are delta at bound (1), delta identified (21), eps at bound (6), eps identified (12), eps unbounded (4). Fits with unsuccessful convergence: none. Bound-limited and unresolved optima are marked in the parameter plot and recorded with profile ranges in the JSON file.
+
+B deteriorates by the first saved post-update checkpoint, step 10. Its velocity error reaches 2.963 and vertical RMS reaches 0.6773 U. The first update's parameter-gradient norm is 7.53 for B and 1.32 for A. The exact onset within steps 1–9 is unresolved. The step-10 overshoot subsides, while the error remains above threshold at both deciding checkpoints. By step 50 the full-grid layer discrepancy reaches 0.1878. Subsequent adjustment is nonmonotone.
+
+B’s pressure-gradient error grows from 0.02946 to 0.9138, and its momentum imbalance ratio grows from 0.03488 to 0.8932. Unweighted B residual RMS on cell centers changes from 0.3277 to 0.8164 for continuity, 0.4638 to 0.5394 for horizontal momentum, and 0.3699 to 0.09801 for vertical momentum. B’s wall error outside the lid-corner regions changes from 0.004874 to 0.01589 U. Lid horizontal RMS rises from 0.01585 to 0.1162 U. The gradient norms and minibatch losses are sampled histories. The checkpoint loss series uses fixed reevaluation points.
+
+Both final fields have a thin lid-driven region, weak core motion, and a G7 discrepancy around 0.25, consistent with the earlier Re = 400 G7 fits. A’s final recirculation ratio is -0.0005945 and B’s is 0.09574. The slightly negative A ratio reflects a numerical minimum with effectively absent recirculation. On identical 100-draw evaluation points, A changes from 0.500313 to 0.0185422 and ends at 17.7 times B’s loss. Vertical RMS at the endpoints is 0.002811 U for A and 0.02224 U for B. Comparable layer distances describe resemblance to the same family and allow differences in the fields and fitted parameters.
+
+### 9.4 Paired endpoint loss and figures
+
+| Weighted term | B initial | B final | Change |
+|---|---:|---:|---:|
+| loss | 0.001523267 | 0.001048016 | -0.0004752507 |
+| continuity | 1.267423e-05 | 0.000108699 | +9.602478e-05 |
+| momentum_x | 6.065533e-06 | 5.986625e-05 | +5.380072e-05 |
+| momentum_y | 3.876188e-06 | 5.636465e-06 | +1.760276e-06 |
+| u_no_slip | 0.00110502 | 0.0004366821 | -0.0006683374 |
+| v_no_slip | 0.0001092234 | 0.0001069192 | -2.304217e-06 |
+| u_lid | 7.93653e-06 | 0.0003208065 | +0.00031287 |
+| v_lid | 0.0002784712 | 9.406347e-06 | -0.0002690648 |
+
+The paired B loss change is -0.0004752507 (SE 5.28081e-05, -31.20%). It is negative on 82 of 100 draws. The leave-one-draw-out mean runs from -0.000484672 to -0.000459175. The lag-one correlation is -0.092. Seed 3001 gives -0.0006212822 (SE 5.31046e-05). Improvements in horizontal no-slip and vertical lid loss drive the net reduction, with a much smaller improvement in vertical no-slip. Horizontal lid mismatch and all three weighted PDE residual terms increase. The direction is robust to dropping any one draw. These uncertainty estimates describe evaluation sampling conditional on the trained checkpoints.
+
+- [Reference velocity error](../figures/g2/r2/reference_error.png)
+- [Lid-layer distance](../figures/g2/r2/lid_layer_distance.png)
+- [Objective](../figures/g2/r2/objective.png)
+- [Loss components](../figures/g2/r2/loss_components.png)
+- [Recirculation](../figures/g2/r2/recirculation.png)
+- [Vertical velocity](../figures/g2/r2/vertical_velocity.png)
+- [Velocity fields](../figures/g2/r2/velocity_fields.png)
+- [Streamlines](../figures/g2/r2/streamlines.png)
+- [Centerlines](../figures/g2/r2/centerlines.png)
+- [Fit parameters](../figures/g2/r2/fit_parameters.png)
+- [Paired loss](../figures/g2/r2/paired_loss.png)
+- [G1 and G7 comparison](../figures/g2/r2/g1_g7_comparison.png)
+
+For the tested Re = 400 architecture, initialization, Adam schedule and 5,000-step budget, optimization of the original objective can lower the loss while sharply degrading physical accuracy. The supervised start documents representability. A’s trajectory documents one random-start failure. B supplies evidence of objective reduction with deterioration from an accurate start and movement toward the analytical family. The data cover one seed. Optimization failure can coexist with this behavior. Stability, attraction, global optimality, and the C escape and persistence questions remain unresolved.
+
+### 9.5 Follow-up experiments
+
+The recommended next experiment is one Re = 400 A/B replication with a new random-start seed and a new matched collocation stream. Reuse the same archived B checkpoint and reapply its 11 gates. This isolates sensitivity to A's initial weights and the continuation sampling. An independently fitted B would address sensitivity to the supervised initialization and requires a separate budget. Keep the 5,000-step checkpoints and decision thresholds fixed for the replication.
+
+| Candidate | Scientific question | Cost basis |
+|---|---|---|
+| Second seed, Re = 400 | Does the A/B result recur with a fresh collocation stream and random start? | Closest measured analog: 0.356 h notebook wall time, including approximately 0.222 h for the two continuation commands. A 0.45 h session estimate allows about 0.09 h for startup and variation. |
+| A/B at Re = 100 | Does the deterioration occur where G1 showed stronger, though still weak, recirculation? | Approximately 0.36 h for the two arms and R2-style overhead plus supervised fitting and gates for a qualified B. The Re = 100 gate-passing cost is unmeasured. At the R1 measured 150.4 ms/step, 30,000 supervised steps would add about 1.25 h. |
+| A/B at Re = 10 | Does the original objective preserve a good start in the low-Re control where it penalizes the analytical layer more strongly? | Same continuation analog. The Re = 10 supervised gate-passing cost is unmeasured. |
+| Repair C initialization | Can an independently qualified near-layer start leave that family under the original recipe? | R1 used 75.4 minutes of C fitting without passing. The cost of reaching a passing C is unknown. A third 5,000-step arm at observed R2 rates adds about 0.11 h after gates pass. |
+| G3-A1 | Does changing PDE residual weighting alter the observed trade-off? | One matched-budget arm would use roughly 0.11 h of continuation command time if the step cost is similar. At the full budget, G1 measured 0.85–0.88 h of training per arm. The modified objective's cost is unmeasured. |
+
+Only the R2, R1 and G1 analogs in the table are measurements. No follow-up was run.

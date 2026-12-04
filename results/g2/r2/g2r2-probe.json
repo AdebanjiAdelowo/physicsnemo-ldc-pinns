@@ -1,0 +1,16 @@
+{
+  "device": "cuda",
+  "gpu_name": "Tesla T4",
+  "continuation": {
+    "seconds_per_step": 0.07077896014499913,
+    "peak_memory_mb": 909.0908203125
+  },
+  "projection_hours": {
+    "pretraining_worst_case": 0.0,
+    "continuation": 0.22609945601874717,
+    "overhead": 0.15,
+    "total_worst_case": 0.37609945601874717
+  },
+  "budget_hours": 0.591,
+  "fits": true
+}
