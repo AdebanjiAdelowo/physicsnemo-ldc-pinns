@@ -33,7 +33,7 @@ from pinn_cavity.equations import viscosity
 from pinn_cavity.provenance import collect_metadata
 
 sys.path.insert(0, str(ROOT / "scripts"))
-import run_g2  # noqa: E402
+import run_g2
 
 DEVICE = torch.device("cpu")
 CHEAP_DELTA_TOLERANCE = 0.05

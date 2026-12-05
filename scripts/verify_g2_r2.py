@@ -12,11 +12,11 @@ from zipfile import ZipFile
 
 import numpy as np
 import torch
-
+from _bootstrap import ROOT
 from analyse_g2 import DEVICE, checkpoint_diagnostics, classify_r2
 from fit_lid_layer import comparison
 from run_g2 import initial_model, sha256, verified
-from _bootstrap import ROOT
+
 from pinn_cavity import engine, g2, lid_layer_fit
 from pinn_cavity.config import load_config
 from pinn_cavity.equations import viscosity

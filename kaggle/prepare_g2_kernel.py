@@ -25,7 +25,7 @@ MODE_NOTEBOOK = {"PILOT": "run_g2.ipynb", "R1": "run_g2_r1.ipynb", "R2": "run_g2
 
 def parametrise(cell: str, settings: dict) -> str:
     for name, value in settings.items():
-        cell, n = re.subn(rf"^{name} = [^#\n]*?(\s*#|$)", rf"{name} = {value}\1", cell, count=1, flags=re.M)
+        cell, n = re.subn(rf"^{name} = [^#\n]*?(\s*#|$)", rf"{name} = {value}\1", cell, count=1, flags=re.MULTILINE)
         if n != 1:
             raise SystemExit(f"setting {name} not found in the first code cell of the notebook")
     return cell
