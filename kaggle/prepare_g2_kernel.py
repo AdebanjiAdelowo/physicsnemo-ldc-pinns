@@ -4,7 +4,8 @@
     kaggle kernels push -p /tmp/kernel-g2
 
 G2-R1: ``--notebook run_g2_r1.ipynb --mode R1 --kernel-source <user>/<pilot kernel>`` attaches the
-output of the pilot kernel (its ``g2-init.zip`` holds the reused initialisation B).
+output of the pilot kernel (its ``g2-init.zip`` holds the reused initialisation B). G2-R2 and G2-R3
+(``--notebook run_g2_r3.ipynb --mode R3``) attach the same pilot kernel output.
 
 The tracked notebook is not modified: the kernel directory gets a copy in which only the
 settings of the first code cell are replaced, plus ``kernel-metadata.json`` (private, GPU and
@@ -18,8 +19,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 NOTEBOOK = HERE / "run_g2.ipynb"
-SLUGS = {"run_g2.ipynb": "g2", "run_g2_r1.ipynb": "g2-r1", "run_g2_r2.ipynb": "g2-r2"}
-MODE_NOTEBOOK = {"PILOT": "run_g2.ipynb", "R1": "run_g2_r1.ipynb", "R2": "run_g2_r2.ipynb"}
+SLUGS = {"run_g2.ipynb": "g2", "run_g2_r1.ipynb": "g2-r1", "run_g2_r2.ipynb": "g2-r2", "run_g2_r3.ipynb": "g2-r3"}
+MODE_NOTEBOOK = {"PILOT": "run_g2.ipynb", "R1": "run_g2_r1.ipynb", "R2": "run_g2_r2.ipynb", "R3": "run_g2_r3.ipynb"}
 
 
 def parametrise(cell: str, settings: dict) -> str:
@@ -34,7 +35,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--ref", required=True, help="full commit SHA, pushed to GitHub")
     parser.add_argument("--notebook", choices=tuple(SLUGS), default=NOTEBOOK.name)
-    parser.add_argument("--mode", choices=("PROBE_ONLY", "PILOT", "R1", "R2", "RESUME"), default="PROBE_ONLY")
+    parser.add_argument("--mode", choices=("PROBE_ONLY", "PILOT", "R1", "R2", "R3", "RESUME"), default="PROBE_ONLY")
     parser.add_argument("--kernel-source", action="append", default=[], help="kernel whose output is attached as input (repeatable)")
     parser.add_argument("--budget-hours", type=float, default=3.0)
     parser.add_argument("--user", default="adebanjiadelowo")

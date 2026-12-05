@@ -1,4 +1,8 @@
-"""Recompute the registered R2 reading and supplementary G7 fits on CPU."""
+"""Recompute the registered R2 reading and supplementary G7 fits on CPU.
+
+``--config g2_r3`` applies the same checks to the G2-R3 replication (archives ``g2r3-*.zip``, records
+``results/g2/r3``) and also requires its collocation stream and random start to differ from R2's.
+"""
 import argparse
 import csv
 import hashlib
@@ -23,10 +27,14 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def verify_archives(archives, root):
-    names = ("g2r2-init.zip", "g2r2-random.zip", "g2r2-reference.zip")
+ARCHIVE_PREFIX = {"g2_r2": "g2r2", "g2_r3": "g2r3"}
+
+
+def verify_archives(archives, root, config="g2_r2"):
+    prefix = ARCHIVE_PREFIX[config]
+    names = tuple(f"{prefix}-{stage}.zip" for stage in ("init", "random", "reference"))
     sums = dict(line.split("  ", 1)[::-1] for line in
-                (archives / "g2r2-SHA256SUMS.txt").read_text().splitlines())
+                (archives / f"{prefix}-SHA256SUMS.txt").read_text().splitlines())
     require(set(sums) == set(names), "Unexpected archive manifest")
     stages = set()
     for name in names:
@@ -37,7 +45,7 @@ def verify_archives(archives, root):
                     continue
                 relative = Path(member.filename)
                 require(not relative.is_absolute() and ".." not in relative.parts
-                        and relative.parts[:2] == ("runs", "g2_r2"), member.filename)
+                        and relative.parts[:2] == ("runs", config), member.filename)
                 require(sha256(root / relative) ==
                         hashlib.file_digest(archive.open(member), "sha256").hexdigest(), member.filename)
                 if relative.name == "SHA256SUMS":
@@ -90,9 +98,9 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
-def recompute_checkpoint(job):
+def recompute_checkpoint(job, config="g2_r2"):
     arm, strategy, step, path = job
-    cfg = load_config("g2_r2", ["device=cpu"])
+    cfg = load_config(config, ["device=cpu"])
     reynolds = int(cfg.study.reynolds[0])
     reference = engine.load_reference(cfg, reynolds, ROOT)
     x, y = reference["x"], reference["y"]
@@ -130,8 +138,8 @@ def recompute_checkpoint(job):
     return row, rich, fit, fields
 
 
-def recompute_paired(jobs):
-    cfg = load_config("g2_r2", ["device=cpu"])
+def recompute_paired(jobs, config="g2_r2"):
+    cfg = load_config(config, ["device=cpu"])
     reynolds = int(cfg.study.reynolds[0])
     models = {f"{arm}{step}": g2.load_model_state(cfg, path, DEVICE)[0]
               for arm, _, step, path in jobs if step in (0, 5000)}
@@ -144,13 +152,17 @@ def recompute_paired(jobs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archives", type=Path, required=True)
-    parser.add_argument("--out", type=Path, default=ROOT / "results/g2/r2")
+    parser.add_argument("--config", default="g2_r2", choices=tuple(ARCHIVE_PREFIX))
+    parser.add_argument("--out", type=Path, default=None, help="default: results/g2/r2 or results/g2/r3")
     parser.add_argument("--threads", type=int, default=2, help="PyTorch CPU threads per worker")
     parser.add_argument("--cache", type=Path, help="Trusted local directory for interrupted computation")
     args = parser.parse_args()
     torch.set_num_threads(args.threads)
-    sums = verify_archives(args.archives, ROOT)
-    cfg = load_config("g2_r2", ["device=cpu"])
+    config = args.config
+    args.out = args.out or ROOT / "results/g2" / config.removeprefix("g2_")
+    sums = verify_archives(args.archives, ROOT, config)
+    cfg = load_config(config, ["device=cpu"])
+    replication = cfg.g2.get("replication", None)
     reynolds, seed = int(cfg.study.reynolds[0]), int(cfg.study.seeds[0])
     reference = engine.load_reference(cfg, reynolds, ROOT)
     x, y = reference["x"], reference["y"]
@@ -179,12 +191,16 @@ def main():
         else:
             expected = initial_model(cfg, seed, DEVICE)
             require(all(torch.equal(a, b) for a, b in zip(initial.parameters(), expected.parameters())), "A seed")
+            if replication is not None:
+                previous = initial_model(cfg, int(replication.seed), DEVICE)
+                require(all(not torch.equal(a, b) for a, b in zip(initial.parameters(), previous.parameters()) if a.dim() > 1),
+                        "A repeats the random start of the replicated run")
         with (cont / "history.csv").open() as stream:
             history = list(csv.DictReader(stream))
         require(int(history[-1]["step"]) == info["steps"] == steps[-1] == 5000, f"{arm} history length")
         hashes_record = json.loads((cont / "collocation_hashes.json").read_text())
         digest = hashes_record["running_digest_at_step"]
-        require(sorted(map(int, digest)) == steps[1:] and hashes_record["collocation_seed"] == seed + 1000
+        require(sorted(map(int, digest)) == steps[1:] and hashes_record["collocation_seed"] == seed + int(cfg.g2.continuation.collocation_seed_offset)
                 and digest[str(steps[-1])] == info["collocation_digest_final"], f"{arm} collocation metadata")
         hashes.append(digest)
         paths = sorted((cont / "checkpoints").glob("step*.pt"))
@@ -204,6 +220,10 @@ def main():
         if arm == "B":
             verification[arm]["cpu_gates"] = gates
     require(hashes[0] == hashes[1], "Different collocation points")
+    if replication is not None:
+        replicated = json.loads((ROOT / str(replication.records)).read_text())["collocation"]
+        require(replicated[str(steps[-1])] == str(replication.final_collocation_digest), "Replicated R2 record")
+        require(not set(hashes[0].values()) & set(replicated.values()), "Collocation stream repeats the replicated run")
     cache = args.cache
     if cache:
         cache.mkdir(parents=True, exist_ok=True)
@@ -215,7 +235,7 @@ def main():
         if saved and saved.exists():
             row, rich, fit, predictions = json.loads(saved.read_text())
         else:
-            row, rich, fit, predictions = recompute_checkpoint(job)
+            row, rich, fit, predictions = recompute_checkpoint(job, config)
             if saved:
                 temporary = saved.with_suffix(".tmp")
                 temporary.write_text(json.dumps([row, rich, fit, {k: a.tolist() for k, a in predictions.items()}]))
@@ -225,10 +245,10 @@ def main():
         fits[arm][step] = fit
         fields.update({key: np.asarray(value, dtype=np.float64 if key.endswith("_centre") else np.float32)
                        for key, value in predictions.items()})
-    original_batches, repeat_batches = recompute_paired(jobs)
+    original_batches, repeat_batches = recompute_paired(jobs, config)
     paired = summarize_pair(original_batches)
     reading = classify_r2(trajectories, {}, paired, cfg.g2.r2_rules)
-    timing = json.loads((args.archives / "g2r2-timing.json").read_text())
+    timing = json.loads((args.archives / f"{ARCHIVE_PREFIX[config]}-timing.json").read_text())
     fields["final_A_minus_B_relative_to_reference"] = np.linalg.norm(np.stack([
         fields["A_5000_u"] - fields["B_5000_u"], fields["A_5000_v"] - fields["B_5000_v"]
     ])) / np.linalg.norm(np.stack([fields["reference_u"], fields["reference_v"]]))

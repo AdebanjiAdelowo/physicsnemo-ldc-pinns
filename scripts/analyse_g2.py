@@ -9,7 +9,8 @@
 5. applies the interpretation rules of section 2.4.
 
 Writes ``results/g2/pilot/g2_pilot.json``, ``trajectories.csv`` and ``fields.npz``; for G2-R1
-(``--config g2_r1 --out results/g2/r1``) the report is ``g2_r1.json``.
+(``--config g2_r1 --out results/g2/r1``) the report is ``g2_r1.json``; G2-R2 and G2-R3 (``--config g2_r3 --out
+results/g2/r3``) add the matched-point checks and the registered A/B reading.
 """
 
 import argparse
@@ -228,6 +229,13 @@ def r2_checks(cfg, reynolds, base: Path, trajectories: dict, problems: dict) -> 
         out["collocation"] = {"steps_compared": sorted(int(k) for k in a), "identical_at_every_checkpoint": a == b,
                               "final_digest": b.get(str(cfg.training.steps)), "seeds": [hashes[s]["collocation_seed"] for s in hashes]}
         problems["collocation points differ"] = not out["collocation"]["identical_at_every_checkpoint"]
+        replication = cfg.g2.get("replication", None)
+        if replication is not None:
+            # G2-R3: the shared stream must be new, not the stream of the replicated run
+            fresh = int(hashes["reference"]["collocation_seed"]) != int(replication.collocation_seed) and \
+                b.get(str(cfg.training.steps)) != str(replication.final_collocation_digest)
+            out["collocation"]["differs_from_replicated_run"] = fresh
+            problems["collocation stream repeats the replicated run"] = not fresh
     else:
         problems["collocation records missing"] = True
     if not all(s in trajectories for s in ("reference", "random")):
@@ -247,7 +255,7 @@ def r2_checks(cfg, reynolds, base: Path, trajectories: dict, problems: dict) -> 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--config", default="g2_pilot", choices=("g2_pilot", "g2_r1", "g2_r2"))
+    parser.add_argument("--config", default="g2_pilot", choices=("g2_pilot", "g2_r1", "g2_r2", "g2_r3"))
     parser.add_argument("--sums", default=None, help="checksum file of the archives (default: g2-SHA256SUMS.txt, or g2r1-SHA256SUMS.txt for g2_r1)")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--archives", type=Path, default=None, help="directory with g2-SHA256SUMS.txt and the g2-*.zip of the session")
@@ -269,7 +277,7 @@ def main() -> None:
     problems = {"gate failed": False, "run incomplete": False, "non-finite values": False}
 
     if args.archives is not None:
-        sums_name = args.sums or {"g2_r1": "g2r1-SHA256SUMS.txt", "g2_r2": "g2r2-SHA256SUMS.txt"}.get(args.config, "g2-SHA256SUMS.txt")
+        sums_name = args.sums or {"g2_r1": "g2r1-SHA256SUMS.txt", "g2_r2": "g2r2-SHA256SUMS.txt", "g2_r3": "g2r3-SHA256SUMS.txt"}.get(args.config, "g2-SHA256SUMS.txt")
         sums = (args.archives / sums_name).read_text().splitlines()
         report["verification"]["archives"] = {line.split("  ")[1]: run_g2.sha256(args.archives / line.split("  ")[1]) == line.split("  ")[0]
                                               for line in sums}
@@ -340,7 +348,7 @@ def main() -> None:
         report["strategies"][strategy] = {"continuation": info, "principal": principal, "cheap_fit_check": cheap_check, "cheap_fit_accepted": cheap_ok,
                                           "minibatch_history": {k: [float(r[k]) if r[k] not in ("", "None") else None for r in history]
                                                                 for k in ("step", "loss", *engine.LOSS_TERMS, "grad_norm", "velocity_rel_l2")}}
-    if args.config == "g2_r2":
+    if args.config in ("g2_r2", "g2_r3"):   # R3 applies the R2 rules unchanged
         report["r2"] = r2_checks(cfg, reynolds, base, trajectories, problems)
         report["classification"] = report["r2"]["classification"]
     else:

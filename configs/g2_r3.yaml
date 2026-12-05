@@ -1,0 +1,44 @@
+# G2-R3: one replication of the R2 A/B comparison at Re = 400 with a new random-start seed and a
+# fresh collocation stream shared by both arms (docs/G2_OPTIMIZATION_STUDY.md, section 10).
+#
+# Everything is inherited from configs/g2_r2.yaml and is not changed here: the 6 x 512 SiLU network,
+# the seven-term PINN loss of the example, a new Adam optimiser and LambdaLR schedule before step 1,
+# 5000 continuation steps of 1000 interior and 500 boundary points, the eleven checkpoints with full
+# states, the eleven B gates with the R1 no-slip amendment, the reused B checkpoint (same path and
+# SHA-256), the paired evaluation draws (seeds 3000 and 3001) and every r2_rules threshold.
+#
+# Only the seed changes. With seed 3:
+# - A starts from the CPU-generator initial weights of engine.train_run for seed 3; no earlier run used
+#   them (G1 used seeds 0, 1 and 2; the pilot, R1 and R2 used seed 0);
+# - both arms draw their collocation points from the generators re-seeded with 3 + 1000 = 1003 before
+#   step 1 (R2: 1000; the pilot: 0; G1: 0, 1, 2), so the stream is new and identical for A and B;
+# - B is the same supervised initialisation as in R2 (init.pt 999b91f6...44b7, fitted from seed 0),
+#   re-verified and re-gated. R3 therefore tests replication under new continuation sampling and a new
+#   random start, with the supervised B initialisation held fixed. It does not test sensitivity to B's
+#   own fitting.
+defaults:
+  - g2_r2
+  - _self_
+
+name: g2_r3
+
+study:
+  seeds: [3]
+
+g2:
+  amendment: R3
+
+  # the run this one replicates; used by the analysis to reject a collocation stream that equals R2's
+  replication:
+    of: g2_r2
+    records: results/g2/r2/independent_verification.json
+    seed: 0
+    collocation_seed: 1000
+    final_collocation_digest: eefdd9aa013e7bb86b9a037cddc23396d5478a6dd830377a11893d46ac70c456
+
+  budget:
+    # PROPOSED, NOT AUTHORISED (2026-12-05: zero additional GPU-hours are authorised). Notebook
+    # wall-time guard 0.50 h. The expected session is about 0.45 h, from the measured 0.356 h R2
+    # notebook wall time plus about 0.09 h for container start and variation; that is an estimate, not
+    # a measurement. The quota charge is bounded by 0.50 h plus the container start (about 0.05-0.1 h).
+    gpu_hours: 0.50

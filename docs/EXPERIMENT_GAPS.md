@@ -97,6 +97,8 @@ python -m pytest -q
 
 The pilot and R1 stopped before continuation and remain inconclusive. R1 amended the wall no-slip gate around the lid corners and projected C’s pressure target. B passed the amended gates and C failed again. The A/B-only R2 design was frozen after those two C failures. R2 compares a random start and an accurate reference start on matched collocation points at Re = 400, seed 0. See the [G2 study](G2_OPTIMIZATION_STUDY.md#9-g2-r2-execution-and-independent-cpu-verification).
 
+A replication with seed 3, a fresh collocation stream and the same archived B (G2-R3) is specified and validated on CPU but not run. It is PENDING approval of GPU time. See [section 10](G2_OPTIMIZATION_STUDY.md#10-proposed-amendment-g2-r3-one-ab-replication-with-a-new-seed-protocol-cpu-validated-not-run).
+
 ### Original design
 
 **Question.** At Re = 100 and 400, is the exact solution reachable and stable under this loss with this network, or does training from it drift away?

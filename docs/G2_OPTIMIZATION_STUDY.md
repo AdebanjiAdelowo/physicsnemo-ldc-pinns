@@ -546,3 +546,126 @@ The recommended next experiment is one Re = 400 A/B replication with a new rando
 | G3-A1 | Does changing PDE residual weighting alter the observed trade-off? | One matched-budget arm would use roughly 0.11 h of continuation command time if the step cost is similar. At the full budget, G1 measured 0.85–0.88 h of training per arm. The modified objective's cost is unmeasured. |
 
 Only the R2, R1 and G1 analogs in the table are measurements. No follow-up was run.
+
+## 10. Proposed amendment G2-R3: one A/B replication with a new seed (protocol, CPU-validated, not run)
+
+**Status: PENDING APPROVAL.** Written and validated on CPU on 2026-12-05. No GPU time is authorised for it, no Kaggle kernel has been prepared or submitted, and no network has been trained for it. The protocol is frozen at the pushed commit that an approval names, before any R3 session. Sections 1 to 9 are unchanged. They contain the pilot and R1 protocols and records (both inconclusive), the frozen R2 protocol (section 8) and the R2 evidence (section 9).
+
+**Question.** Does Reading B of R2 (section 9.3) recur with a new random start for A and a new collocation stream shared by both arms?
+
+**What R3 tests and what it holds fixed.** B is the same archived supervised initialisation as in R2: `runs/g2_pilot/re0400_seed0/reference/init/init.pt`, SHA-256 `999b91f6…44b7`, fitted once from the seed-0 initial weights. It is reused, re-verified and re-gated, not refitted. **Reusing B tests replication under new continuation sampling, with the supervised B initialisation held fixed.** R3 says nothing about sensitivity to B's own supervised fit. That needs an independently fitted B and a separate budget (section 9.5). For A, R3 also tests a new random start.
+
+### 10.1 The single change: seed 0 → 3
+
+`configs/g2_r3.yaml` inherits `configs/g2_r2.yaml` and sets only `study.seeds: [3]`, the name `g2_r3` (output directory `runs/g2_r3/`), `g2.amendment: R3`, the proposed budget, and a `g2.replication` record of the R2 stream. The test `test_r3_changes_only_the_seed_the_names_and_the_budget` asserts that nothing else differs. The code (`run_g2.initial_model`, `g2.continue_pinn`) derives the two random streams from the seed exactly as in R2:
+
+| | R2 | R3 |
+|---|---|---|
+| A initial weights | CPU generator, seed 0 | CPU generator, seed 3 (G1 used 0, 1, 2; the pilot, R1 and R2 used 0) |
+| Collocation stream, both arms | generators re-seeded with 0 + 1000 = 1000 before step 1 | 3 + 1000 = **1003** (no earlier run drew from it) |
+| B initial weights | `init.pt` `999b91f6…44b7` | the same file |
+| Run directory | `runs/g2_r2/re0400_seed0/` | `runs/g2_r3/re0400_seed3/` |
+
+The CUDA sampler draws on the GPU, so the R3 digests cannot be predicted on CPU. Freshness is checked after the run. The analysis requires R3's collocation seed to differ from 1000, and none of its eleven running digests may equal any R2 digest (R2 final digest `eefdd9aa…c456`).
+
+### 10.2 Preserved from R2 (section 8)
+
+These are unchanged: the 6 × 512 SiLU network; the seven-term PINN loss of `engine.loss_terms` (signed-distance weighting, original lid weighting); a new Adam optimiser with the example's initial learning rate and a new LambdaLR per-step decay before step 1; 5000 continuation steps of 1000 interior and 500 boundary points; the matched, hashed collocation points; checkpoints with full states at steps 0, 10, 50, 100, 250, 500, 1000, 2000, 3000, 4000 and 5000; logging every 50 steps and the 129-node velocity error every 250 steps; the eleven B gates with the R1 corner amendment and unchanged thresholds; the CPU diagnostics of section 8.2; the paired evaluation on 100 draws of 4000 / 2000 points (seed 3000, repeat seed 3001); and every threshold in `g2.r2_rules`. The execution order is B, then A, on one Kaggle T4.
+
+### 10.3 Re-gating B (CPU, before any session)
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run python scripts/run_g2.py --config g2_r3 --stage reuse device=cpu output_dir=runs/g2_r3_cpu_check
+```
+
+The manifest and the SHA-256 of `init.pt` verified. All eleven gates pass under the R3 configuration (`results/g2/r3/reference_gates_amended_cpu.json`), in 197 s on one CPU thread. Every gate metric agrees with the R2 pre-run CPU record (`results/g2/r2/reference_gates_amended_cpu.json`) to a relative difference of at most about $5 \times 10^{-7}$, which is float32 summation-order noise. The values are those of section 8.1: velocity error 0.0181 (core 0.0120); no-slip error 0.0049 $U$ amended and 0.0292 $U$ by the original protocol; pressure gradient 0.029; momentum ratio 0.035; continuity ratio 0.009; gradient error 0.018. The Kaggle session re-verifies the checksum and recomputes the gates again before either continuation.
+
+### 10.4 Interpretation (registered before the run)
+
+R3 is classified on its own by the unchanged rules of section 8.3 (`analyse_g2.classify_r2`), including the 0.03 device-variation margin. One validity condition is added: a collocation stream that repeats R2's stream makes R3 inconclusive (Reading E). The two sessions are reported side by side and are not pooled.
+
+| R3 reading | Reported as |
+|---|---|
+| B | Reading B replicated under a second continuation sampling stream and a second random start, with B's initialisation fixed |
+| A, C or D | Reading B not replicated. Both readings are reported. R2 is not reclassified |
+| E | Replication inconclusive (gate, checksum, incomplete or non-finite run, non-identical or repeated points, or a deciding error within 0.03 of its threshold) |
+
+Whatever the outcome, the evidence covers one supervised B, one Reynolds number and two continuation streams. Every reading is at most SUPPORTED BUT LIMITED. The C-specific questions remain open and G2 remains PARTIAL.
+
+### 10.5 Session: configuration, launch, artefacts and stop conditions
+
+**Configuration:** `configs/g2_r3.yaml`. **Launcher:** [`kaggle/run_g2_r3.ipynb`](../kaggle/run_g2_r3.ipynb). Its code is the R2 notebook with only the R3 names, run directory and mode changed and the notebook budget guard set to 0.50 h (`test_r3_notebook_is_the_r2_notebook_with_r3_names_only`). The attached input is the pilot kernel output, as in R2. Its `g2-init.zip` is selected by SHA-256 `89b03f00…71b4`.
+
+**Launch, only after approval** of the GPU time and of pushing the protocol commit (Kaggle clones the commit from GitHub):
+
+```sh
+SHA=$(git rev-parse HEAD)     # the pushed commit that contains this section
+uv run python kaggle/prepare_g2_kernel.py --ref "$SHA" --notebook run_g2_r3.ipynb --mode R3 --budget-hours 0.50 \
+    --kernel-source adebanjiadelowo/physicsnemo-ldc-pinns-g2-pilot-0f0dd30 --out /tmp/kernel-g2-r3
+kaggle kernels push -p /tmp/kernel-g2-r3                     # kernel adebanjiadelowo/physicsnemo-ldc-pinns-g2-r3-r3-<SHA[:7]>
+kaggle kernels output adebanjiadelowo/physicsnemo-ldc-pinns-g2-r3-r3-<SHA[:7]> -p runs/archives/g2-r3-<SHA[:7]>
+```
+
+In order, the session runs: the clone and a clean-tree check, `uv sync --frozen`, the test suite, a CUDA smoke run, the timing probe, then `run_g2.py --config g2_r3 --stage init` (reuse and re-gating of B, the seed-3 random initialisation A), and `--stage continuation` for `reference`, then `random`.
+
+**Expected artefacts** in `/kaggle/working` (outside Git; `*.zip` and `runs/` are ignored). Sizes are from R2:
+
+| File | Content |
+|---|---|
+| `g2r3-init.zip` (~19 MB) | `runs/g2_r3/re0400_seed3/{reference,random}/init/` with `init.pt`, `gates.json`, `gates_original_protocol.json`, `reuse.json`, manifests; `metadata_*.json` |
+| `g2r3-reference.zip` (~146 MB) | `runs/g2_r3/re0400_seed3/reference/continuation/`: 11 checkpoints, `history.csv`, `collocation_hashes.json`, `continuation.json`, `SHA256SUMS`, `DONE` |
+| `g2r3-random.zip` (~144 MB) | the same for `random` |
+| `g2r3-SHA256SUMS.txt`, `g2r3-timing.json`, `g2r3-probe.json`, `nvidia-smi.txt`, `pip-freeze.txt` | outer checksums, per-step wall time, probe, environment |
+
+**Stop conditions.** None of them reduces the run.
+
+1. `REF` is not a 40-character SHA, the checked-out commit differs, or the tree is dirty: abort.
+2. CUDA is not available: abort (no CPU fallback).
+3. Any test fails, or the smoke run fails or modifies the clone: abort.
+4. `g2-init.zip` with SHA-256 `89b03f00…71b4` is not under `/kaggle/input`: abort.
+5. The reused manifest or `init.pt` SHA-256 (`999b91f6…44b7`) does not verify: `SystemExit`.
+6. Any of the eleven B gates fails: exit status 2, `STATUS: gates failed`, no continuation.
+7. The projected continuation time exceeds the time left: `R3 NOT STARTED`.
+8. Before each arm, `1.15 × 5000 × (s/step) + 0.05 h` exceeds the time left: that arm does not start, and the earlier stages stay packed.
+9. A non-finite training loss: `RuntimeError`.
+
+After the run, any of these makes the reading E: identical A/B digests missing at any checkpoint; a stream that repeats R2's; an incomplete checkpoint list; or a mismatch in a checksum or initial state. A stop at condition 6, 7 or 8 ends the session. Any further session (for example `RESUME`) needs a new approval.
+
+**CPU analysis after download** (repository root, CPU only; verify the outer checksums, then extract the three archives at the root):
+
+```sh
+(cd runs/archives/g2-r3-<SHA7> && shasum -a 256 -c g2r3-SHA256SUMS.txt)
+for z in init reference random; do unzip -o runs/archives/g2-r3-<SHA7>/g2r3-$z.zip; done
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run python scripts/analyse_g2.py --config g2_r3 --archives runs/archives/g2-r3-<SHA7> --out results/g2/r3
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run python scripts/verify_g2_r2.py --config g2_r3 --archives runs/archives/g2-r3-<SHA7> --threads 2
+uv run python scripts/plot_g2_r2.py --records results/g2/r3 --out figures/g2/r3
+uv run pytest -q
+```
+
+Expected records are `results/g2/r3/{g2_r3.json, trajectories.csv, fields.npz, verified_checkpoints.csv, paired_draws.csv, independent_verification.json, verified_fields.npz}` and the twelve figures in `figures/g2/r3/`. Checkpoints stay out of Git.
+
+### 10.6 GPU budget (proposed, not authorised)
+
+| Item | Hours | Basis |
+|---|---|---|
+| R2 notebook wall time | 0.356 | **measured** (`g2r2-timing.json`: 1282.6 s) |
+| of which the two continuation commands | 0.222 | measured (397.3 s + 401.9 s) |
+| Container start and variation | about 0.09 | estimate |
+| **Expected session** | **about 0.45** | **estimate**, not a measurement |
+| Notebook guard `BUDGET_HOURS` | 0.50 | limit, set in the launcher |
+| **Upper bound of the quota charge** | **about 0.55 to 0.6** | 0.50 h guard plus the container start (estimate) |
+
+The notebook guard `BUDGET_HOURS = 0.50` limits notebook wall time. The container start is outside it, so the quota charge can exceed the notebook time by that start. The guard sets the upper bound and does not lengthen the run: the expected session remains about 0.45 h (estimate). In R2, A started about 0.24 h into the notebook. With 0.50 h, about 0.26 h would remain at that point against the guard's 0.16 h, a margin of about 0.09 h (roughly 5.5 min). A 0.45 h guard would have left about 0.04 h (2.5 min), so a slower T4 or slower setup could have stopped the session before A. The approval should cover the upper bound, about 0.6 GPU-hours.
+
+### 10.7 CPU validation done for this protocol
+
+- `tests/test_g2_r3.py` (9 tests) checks the following:
+  - The configuration differs from R2 only in the seed, names and budget.
+  - Seed 3 and stream 1003 were not used before.
+  - The R3 B gate record passes and matches R2's.
+  - A tiny CPU run of the full R3 pipeline from one verified B produces identical A/B digests at seed 1003. Its B checksum equals the R2 pipeline's, its A weights equal seed 3's and differ from seed 0's, and no digest equals the R2 pipeline's.
+  - The analysis flags a repeated stream.
+  - The archive verifier accepts `g2r3-*` archives and keeps R2 as its default.
+  - The notebook and kernel preparation work for R3.
+- The B re-gating of section 10.3.
+- The full test suite.
