@@ -771,3 +771,148 @@ The checkpoints are kept outside Git in `runs/archives/g2-r3-cc3dd36/` and `runs
 ### 11.4 Scope
 
 R2 and R3 are reported side by side and are not pooled. Together they show the B behaviour under two continuation sampling streams. A had two random starts, but B came from one supervised initialisation (fitted from seed 0) at one Reynolds number, with one architecture, one Adam schedule and a 5000-step budget. Sensitivity to B's own fitting is not tested. The reading remains SUPPORTED BUT LIMITED. The C-specific questions remain open, and G2 remains PARTIAL. No further GPU time is approved.
+
+## 12. Proposed amendment G2-R4: an independently fitted B (protocol, CPU-validated, not run)
+
+R2 and R3 continued the same supervised B (`init.pt` `999b91f6…44b7`, fitted from seed 0 in the pilot). Reading B recurred under a second random start and a second collocation stream (section 11), but sensitivity to B's own fitting is untested. R4 fits a new B with the pilot's supervised procedure and a new seed, gates it under the R1 amendment, and runs the R2 A/B comparison from it. This section was written after R2 and R3 had been analysed. It is registered before any R4 run, and none of its choices depends on R4 data.
+
+### 12.1 What changes
+
+Configuration: [`configs/g2_r4.yaml`](../configs/g2_r4.yaml), inheriting from `g2_r2`.
+
+| Element | R2 | R3 | R4 |
+|---|---|---|---|
+| Seed | 0 | 3 | 4 |
+| B | pilot fit (seed 0), reused | same, reused | **new fit from the seed-4 initial weights** |
+| B pretraining points | CUDA generator seeded 1000 (pilot) | (reused) | CUDA generator seeded 1004 |
+| B gates | 11, R1 amendment | same | same, checked at step 30 000 only |
+| A start | seed 0 | seed 3 | seed 4 |
+| Continuation stream, shared by A and B | 1000 | 1003 | 1004 |
+
+No earlier run used seed 4 (G1 and the local study: 0, 1, 2; pilot, R1 and R2: 0; R3: 3). As in R2, B is fitted from the same initial weights from which A starts. The pretraining generator is a separate CUDA `torch.Generator`. The continuation re-seeds the global generators. These are distinct streams, so the shared number 1004 creates no overlap.
+
+**One pretraining setting changes:** `g2.pretrain.check_every` goes from 5000 to 30 000. The pilot checked the gates every 5000 steps under the original no-slip gate. It never passed, so the archived B was trained for the full 30 000 steps (`results/g2/pilot/init/reference/pretrain.json`). From step 15 000 the only failing check was the original no-slip gate, which the R1 amendment relaxes. Under the R1 gates, a check at 15 000 steps could therefore stop a seed-4 B at about 4.7% velocity error, against the 1.8% of the archived B. That would confound "a different fit" with "a shorter fit". Checking only at step 30 000 reproduces the procedure that actually produced the archived B. The checks only evaluate the network and do not draw from the pretraining generator, so fewer checks do not change the trained weights (`test_gate_checks_do_not_change_the_fitted_b`).
+
+### 12.2 What is preserved
+
+Everything else is inherited unchanged from R2 and its parents:
+- the 6 × 512 SiLU network;
+- the supervised loss with its weights, 8192 points per step, learning rate 1e-3 decaying towards 1e-5 over 40 000 steps, at most 30 000 steps, and the 0.02 L corner exclusion;
+- the eleven B gate thresholds with the R1 no-slip amendment;
+- the seven-term PINN loss, and a new Adam optimiser and LambdaLR schedule before continuation step 1;
+- 5000 continuation steps of 1000 interior and 500 boundary points, and the eleven checkpoints with full states;
+- the paired evaluation draws (seeds 3000 and 3001), every `r2_rules` threshold, and the 0.03 device-variation margin.
+
+The pilot, R1, R2 and R3 records and classifications are not changed.
+
+### 12.3 Interpretation (registered before the run)
+
+R4 is classified on its own by the unchanged rules of section 8.3. Two validity conditions are added, and either one makes R4 inconclusive (Reading E):
+- a collocation stream that repeats R2's or R3's;
+- a B equal to the archived B, or one not fitted for the full 30 000 steps with a single gate check at step 30 000.
+
+R2, R3 and R4 are reported side by side and are not pooled.
+
+| R4 outcome | Reported as |
+|---|---|
+| B gates fail at step 30 000 | The fitting procedure did not qualify a second B. This is an initialisation result, as in the pilot, and not evidence about the objective. No continuation runs, and R2 and R3 stand |
+| Reading B | Reading B recurs from an independently fitted B, with a third random start and a third continuation stream |
+| Reading A, C or D | Reading B not replicated from a second B. All three readings are reported. R3 changed A and the stream without changing the reading, which points to B's fit, but R4 also changes A and the stream, so the cause is not isolated |
+| Reading E | Inconclusive (gate, checksum, incomplete or non-finite run, non-identical or repeated points, a repeated or short B, or a deciding error within 0.03 of its threshold) |
+
+Descriptive only, not part of the reading: the initial errors of the two Bs (archived: 1.81%), and the relative L2 distance between their initial velocity fields on the stride-four grid (`B_0_u`, `B_0_v` in `verified_fields.npz` of R2 and R4).
+
+Whatever the outcome, the evidence covers one Reynolds number, one architecture, one Adam schedule and one 5000-step budget. Every reading is at most SUPPORTED BUT LIMITED. The C-specific questions remain open and G2 remains PARTIAL.
+
+### 12.4 Session: launch, artefacts and stop conditions
+
+**Launcher:** [`kaggle/run_g2_r4.ipynb`](../kaggle/run_g2_r4.ipynb). It is the R3 notebook with the R4 names and three changes, checked by `test_r4_notebook_is_the_r3_notebook_without_the_reused_b`:
+- the notebook budget guard is 2.0 h;
+- the block that unpacks the pilot's B from an attached kernel output is removed, together with its checksum constant;
+- the smoke run no longer deletes `g2.reuse_init`, which is null in R4.
+
+No kernel output is attached.
+
+**Launch, only after approval** of the GPU time and of pushing the protocol commit:
+
+```sh
+SHA=<full SHA of the pushed commit that contains this section>
+uv run python kaggle/prepare_g2_kernel.py --ref "$SHA" --notebook run_g2_r4.ipynb --mode R4 --budget-hours 2.0 --out /tmp/kernel-g2-r4
+kaggle kernels push -p /tmp/kernel-g2-r4                     # kernel adebanjiadelowo/physicsnemo-ldc-pinns-g2-r4-r4-<SHA[:7]>
+kaggle kernels output adebanjiadelowo/physicsnemo-ldc-pinns-g2-r4-r4-<SHA[:7]> -p runs/archives/g2-r4-<SHA[:7]> \
+    --file-pattern '^(g2r4-|nvidia-smi|pip-freeze)'          # the archives and records, not the repository clone
+```
+
+In order, the session runs:
+1. the clone and a clean-tree check, `uv sync --frozen`, the test suite and a CUDA smoke run;
+2. the timing probe: 200 pretraining steps, one quick and one full gate check, and 200 continuation steps;
+3. `run_g2.py --config g2_r4 --stage init`: the 30 000-step pretraining of B, its eleven gates at step 30 000, and the seed-4 random initialisation A;
+4. `--stage continuation` for `reference`, then `random`.
+
+**Expected artefacts** in `/kaggle/working` (sizes from R3):
+
+| File | Content |
+|---|---|
+| `g2r4-init.zip` (~19 MB) | `runs/g2_r4/re0400_seed4/{reference,random}/init/`: `init.pt`, `gates.json`, `pretrain.json`, `pretrain_history.csv`, manifests; `metadata_*.json` |
+| `g2r4-reference.zip` (~146 MB) | `runs/g2_r4/re0400_seed4/reference/continuation/`: 11 checkpoints, `history.csv`, `collocation_hashes.json`, `continuation.json`, `SHA256SUMS`, `DONE` |
+| `g2r4-random.zip` (~144 MB) | the same for `random` |
+| `g2r4-SHA256SUMS.txt`, `g2r4-timing.json`, `g2r4-probe.json`, `nvidia-smi.txt`, `pip-freeze.txt` | outer checksums, per-step wall time, probe, environment |
+
+**Stop conditions.** None of them reduces the run.
+
+1. `REF` is not a 40-character SHA, the checked-out commit differs, or the tree is dirty: abort.
+2. CUDA is not available: abort.
+3. Any test fails, or the smoke run fails or modifies the clone: abort.
+4. The probe's projected pretraining and continuations exceed the time left: `R4 NOT STARTED`.
+5. A non-finite supervised loss during pretraining: `RuntimeError`.
+6. Any of the eleven B gates fails at step 30 000: exit status 2, `STATUS: gates failed`, `g2r4-init.zip` is packed, and no continuation runs.
+7. Before each arm, `1.15 × 5000 × (s/step) + 0.05 h` exceeds the time left: that arm does not start, and the earlier stages stay packed.
+8. A non-finite training loss in a continuation: `RuntimeError`.
+
+The guard is checked before the init stage and before each continuation, not inside the pretraining. A pretraining far slower than the probe's projection would therefore run to its end before the guard stops the continuations (section 12.5). A stop at condition 4, 6 or 7 ends the session. Any further session (for example `RESUME`, which skips a verified init stage) needs a new approval.
+
+**CPU analysis after download** (repository root, CPU only):
+
+```sh
+(cd runs/archives/g2-r4-<SHA7> && shasum -a 256 -c g2r4-SHA256SUMS.txt)
+for z in init reference random; do unzip -o runs/archives/g2-r4-<SHA7>/g2r4-$z.zip; done
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run python scripts/analyse_g2.py --config g2_r4 --archives runs/archives/g2-r4-<SHA7> --out results/g2/r4
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run python scripts/verify_g2_r2.py --config g2_r4 --archives runs/archives/g2-r4-<SHA7> --threads 2
+uv run python scripts/plot_g2_r2.py --records results/g2/r4 --out figures/g2/r4
+uv run pytest -q
+```
+
+Without `g2.reuse_init`, the verifier checks B differently. It requires a pretraining record of exactly 30 000 steps with a single passing gate check at step 30 000, and an `init.pt` checksum different from the archived B's. It also recomputes the eleven gates on CPU. The analysis adds the flag `B repeats the initialisation of a replicated run`. If the gates fail on the GPU, the init archive is analysed alone (`analyse_g2.py --config g2_r4`, gates and pretraining record only).
+
+### 12.5 GPU budget (proposed, not authorised)
+
+| Item | Hours | Basis |
+|---|---|---|
+| B pretraining, 30 000 steps | 1.297 | **measured** in the pilot session `0f0dd30` on a T4: 4669.8 s, 155.4 ms/step, peak memory 11.6 GB |
+| Setup, tests, smoke run, continuation probe | 0.13 | **measured** in R3 (466 s) |
+| Pretraining part of the probe, final full gates, random init | about 0.02 | estimate (200 steps at 155 ms, plus the 16 s R3 init stage) |
+| Two continuations with packaging | 0.23 | **measured** in R3 (390.2 s + 391.5 s, plus packing) |
+| **Notebook time** | **about 1.67** | sum of the above; an estimate |
+| Container start and variation | about 0.1 | estimate |
+| **Expected session** | **about 1.8** | **estimate**, not a measurement |
+| Notebook guard `BUDGET_HOURS` | 2.0 | limit, set in the launcher |
+| **Upper bound of the quota charge** | **about 2.1** | 2.0 h guard plus the container start (estimate) |
+
+A would start about 1.56 h into the notebook and needs about 0.16 h (`CONT_HOURS`), leaving about 0.27 h of margin under the 2.0 h guard. Pretraining could run about 20% slower than in the pilot before A is refused. The pilot's probe measured 140.5 ms/step against 155.4 ms/step in the actual pretraining, so the probe can under-project by about 10%. The guard cannot stop the pretraining itself. A pretraining more than about 40% slower than the pilot's would carry the notebook past 2.0 h before the guard stops the continuations. The approval should cover the upper bound, about 2.1 GPU-hours.
+
+### 12.6 CPU validation done for this protocol
+
+- `tests/test_g2_r4.py` (11 tests) checks the following:
+  - The configuration differs from R2 only in the seed, names, budget, the replicated runs and the B fit. Within the B fit, only `pretrain.check_every` differs.
+  - Seed 4 and stream 1004 were not used before. The R2 and R3 digests and B checksums in the configuration match their verification records.
+  - The pilot's B was trained for the full 30 000 steps and failed only the original no-slip gate from step 15 000.
+  - A tiny CPU run of the full R4 pipeline fits B with one gate check at the last step and reuses nothing. It gives identical A/B digests at stream 1004 and starts A from seed 4's weights.
+  - Checking the gates every 20 steps or only at the end trains identical weights.
+  - The verifier rejects a short B, a B equal to a replicated run's, and a reused-B configuration without the frozen checksum.
+  - The analysis flags a repeated stream and a repeated B.
+  - The archive verifier accepts `g2r4-*` archives.
+  - The notebook and kernel preparation work for R4.
+- The modified analysis and verifier, run again on the R3 archives, reproduce the committed R3 records.
+- The full test suite.
+
+The new B cannot be fitted on CPU at full size: 30 000 steps at the pilot's GPU rate take 1.3 h. Its gates are therefore first evaluated in the session itself, as in the pilot.

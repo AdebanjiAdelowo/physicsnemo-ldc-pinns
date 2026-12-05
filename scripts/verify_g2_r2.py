@@ -2,6 +2,8 @@
 
 ``--config g2_r3`` applies the same checks to the G2-R3 replication (archives ``g2r3-*.zip``, records
 ``results/g2/r3``) and also requires its collocation stream and random start to differ from R2's.
+``--config g2_r4`` does the same for G2-R4, whose B is fitted again: instead of the frozen B checksum it
+requires the full 30 000-step pretraining record and a B that differs from the B of R2 and R3.
 """
 import argparse
 import csv
@@ -27,7 +29,23 @@ def require(condition, message):
         raise ValueError(message)
 
 
-ARCHIVE_PREFIX = {"g2_r2": "g2r2", "g2_r3": "g2r3"}
+ARCHIVE_PREFIX = {"g2_r2": "g2r2", "g2_r3": "g2r3", "g2_r4": "g2r4"}
+
+
+def check_b_origin(cfg, init, init_sha256, previous):
+    """B is the frozen reused checkpoint (R2, R3) or, without ``g2.reuse_init`` (R4), a new full-length fit."""
+    reuse = cfg.g2.get("reuse_init", None)
+    if reuse is not None:
+        require(init_sha256 == str(reuse.reference.init_sha256), "B frozen initial checksum")
+        return
+    # G2-R4: a new fit of the full length, gated only at its last step, unlike the B of the earlier runs
+    pretrain = json.loads((init / "pretrain.json").read_text())
+    steps_max = int(cfg.g2.pretrain.max_steps)
+    require(pretrain["steps"] == pretrain["max_steps"] == steps_max and pretrain["passed_at"] == steps_max
+            and [c["step"] for c in pretrain["checks"]] == [steps_max], "B pretraining length and gate checks")
+    require(init_sha256 == sha256(init / "init.pt"), "B initial checksum")
+    require(all(init_sha256 != str(r.b_init_sha256) for r in previous if "b_init_sha256" in r),
+            "B repeats the initialisation of a replicated run")
 
 
 def verify_archives(archives, root, config="g2_r2"):
@@ -153,7 +171,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archives", type=Path, required=True)
     parser.add_argument("--config", default="g2_r2", choices=tuple(ARCHIVE_PREFIX))
-    parser.add_argument("--out", type=Path, default=None, help="default: results/g2/r2 or results/g2/r3")
+    parser.add_argument("--out", type=Path, default=None, help="default: results/g2/<r2|r3|r4>")
     parser.add_argument("--threads", type=int, default=2, help="PyTorch CPU threads per worker")
     parser.add_argument("--cache", type=Path, help="Trusted local directory for interrupted computation")
     args = parser.parse_args()
@@ -162,7 +180,7 @@ def main():
     args.out = args.out or ROOT / "results/g2" / config.removeprefix("g2_")
     sums = verify_archives(args.archives, ROOT, config)
     cfg = load_config(config, ["device=cpu"])
-    replication = cfg.g2.get("replication", None)
+    previous = g2.replications(cfg)
     reynolds, seed = int(cfg.study.reynolds[0]), int(cfg.study.seeds[0])
     reference = engine.load_reference(cfg, reynolds, ROOT)
     x, y = reference["x"], reference["y"]
@@ -185,15 +203,15 @@ def main():
         info = json.loads((cont / "continuation.json").read_text())
         require(info["init_sha256"] == sha256(init / "init.pt"), f"{arm} initial checksum")
         if arm == "B":
-            require(info["init_sha256"] == str(cfg.g2.reuse_init.reference.init_sha256), "B frozen initial checksum")
+            check_b_origin(cfg, init, info["init_sha256"], previous)
             passed, gates = g2.gate_report(initial, strategy, cfg, reynolds, reference, target, DEVICE, full=True)
             require(passed and gpu_gates["passed"] and len(gates["checks"]) == 11, "B initialization gates")
         else:
             expected = initial_model(cfg, seed, DEVICE)
             require(all(torch.equal(a, b) for a, b in zip(initial.parameters(), expected.parameters())), "A seed")
-            if replication is not None:
-                previous = initial_model(cfg, int(replication.seed), DEVICE)
-                require(all(not torch.equal(a, b) for a, b in zip(initial.parameters(), previous.parameters()) if a.dim() > 1),
+            for r in previous:
+                earlier = initial_model(cfg, int(r.seed), DEVICE)
+                require(all(not torch.equal(a, b) for a, b in zip(initial.parameters(), earlier.parameters()) if a.dim() > 1),
                         "A repeats the random start of the replicated run")
         with (cont / "history.csv").open() as stream:
             history = list(csv.DictReader(stream))
@@ -220,9 +238,9 @@ def main():
         if arm == "B":
             verification[arm]["cpu_gates"] = gates
     require(hashes[0] == hashes[1], "Different collocation points")
-    if replication is not None:
-        replicated = json.loads((ROOT / str(replication.records)).read_text())["collocation"]
-        require(replicated[str(steps[-1])] == str(replication.final_collocation_digest), "Replicated R2 record")
+    for r in previous:
+        replicated = json.loads((ROOT / str(r.records)).read_text())["collocation"]
+        require(replicated[str(steps[-1])] == str(r.final_collocation_digest), f"Replicated {r.of} record")
         require(not set(hashes[0].values()) & set(replicated.values()), "Collocation stream repeats the replicated run")
     cache = args.cache
     if cache:

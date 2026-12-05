@@ -99,6 +99,8 @@ The pilot and R1 stopped before continuation and remain inconclusive. R1 amended
 
 G2-R3 replicated the A/B comparison with seed 3, a fresh collocation stream (seed 1003) and the same archived B, under the protocol frozen in [section 10](G2_OPTIMIZATION_STUDY.md#10-proposed-amendment-g2-r3-one-ab-replication-with-a-new-seed-protocol-cpu-validated-not-run). The independent CPU recomputation gives Reading B again: B reached 74.9% error while the paired loss fell by 3.9 standard errors and the distance to the lid-layer family fell from 0.80 to 0.29. B's own fitting was held fixed. See [section 11](G2_OPTIMIZATION_STUDY.md#11-g2-r3-execution-and-independent-cpu-verification).
 
+G2-R4 refits B with the pilot's procedure from a new seed (4) for the full 30 000 steps, gates it under the R1 amendment, and repeats the A/B comparison on a new stream (1004). It is specified and validated on CPU but not run, and is PENDING approval of about 2.1 GPU-hours. See [section 12](G2_OPTIMIZATION_STUDY.md#12-proposed-amendment-g2-r4-an-independently-fitted-b-protocol-cpu-validated-not-run).
+
 ### Original design
 
 **Question.** At Re = 100 and 400, is the exact solution reachable and stable under this loss with this network, or does training from it drift away?

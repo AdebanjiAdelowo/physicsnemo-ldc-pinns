@@ -51,6 +51,14 @@ CONTINUATION_FIELDS = ["step", "learning_rate", "loss", *engine.LOSS_TERMS, "gra
 PRETRAIN_FIELDS = ["step", "learning_rate", "loss", "velocity", "gradient", "pressure", "elapsed_seconds"]
 
 
+def replications(cfg: DictConfig) -> list:
+    """The earlier runs a replication is compared with: ``g2.replication`` as one mapping (R3) or a list (R4)."""
+    value = cfg.g2.get("replication", None)
+    if value is None:
+        return []
+    return list(value) if isinstance(value, (list, tuple)) or type(value).__name__ == "ListConfig" else [value]
+
+
 # ----------------------------------------------------------------------------- targets
 
 

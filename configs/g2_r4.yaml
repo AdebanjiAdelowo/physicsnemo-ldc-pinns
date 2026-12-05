@@ -1,0 +1,62 @@
+# G2-R4: the R2 A/B comparison at Re = 400 with an independently fitted reference initialisation B
+# (docs/G2_OPTIMIZATION_STUDY.md, section 12).
+#
+# R2 and R3 continued the same supervised B (init.pt 999b91f6...44b7, fitted from seed 0 in the pilot).
+# R4 fits a new B with the pilot's supervised procedure and the seed 4, re-gates it under the R1
+# amendment, and runs the two continuations of R2. With seed 4:
+# - B is pretrained from the seed-4 initial weights of engine.train_run, on reference-target points
+#   drawn by a CUDA generator seeded with 4 + 1000 before pretraining step 1 (the pilot: seed 0, 1000);
+# - A starts from the same seed-4 initial weights, as A started from B's starting weights in R2;
+# - both continuations draw their collocation points from the generators re-seeded with 4 + 1000 = 1004
+#   before step 1 (R2: 1000; R3: 1003), identically for A and B.
+# No earlier run used seed 4 (G1 and the local study: 0, 1, 2; the pilot, R1, R2: 0; R3: 3).
+#
+# Inherited unchanged from configs/g2_r2.yaml and its parents: the 6 x 512 SiLU network, the
+# supervised pretraining (30 000 steps at most, 8192 points per step, learning rate 1e-3 decaying
+# towards 1e-5 over 40 000 steps, gradient and pressure weights 1, corner exclusion 0.02 L), the
+# eleven B gates with the R1 no-slip amendment, the seven-term PINN loss, a new Adam optimiser and
+# LambdaLR schedule before continuation step 1, 5000 continuation steps of 1000 / 500 points, the
+# eleven checkpoints with full states, the paired evaluation draws (seeds 3000 and 3001) and every
+# r2_rules threshold.
+#
+# One setting changes so that B is fitted as the archived B was: gates are checked only at step
+# 30 000 (pretrain.check_every 30000). The pilot checked every 5000 steps under the original gates,
+# never passed before 30 000, and so trained B for the full 30 000 steps. Under the R1 gates a check at
+# 15 000 steps could already pass (the pilot's B failed only the no-slip gate from step 15 000, at
+# 4.7 % velocity error), which would stop a less trained B. The checks evaluate the network without
+# drawing from the pretraining generator, so fewer checks do not change the trained weights.
+defaults:
+  - g2_r2
+  - _self_
+
+name: g2_r4
+
+study:
+  seeds: [4]
+
+g2:
+  amendment: R4
+  pretrain_strategies: [reference]   # B is fitted again; R2 and R3 reused the pilot's B
+  reuse_init: null
+
+  pretrain:
+    check_every: 30000
+
+  # the runs this one is compared with: a stream or a B equal to either makes R4 inconclusive
+  replication:
+    - of: g2_r2
+      records: results/g2/r2/independent_verification.json
+      seed: 0
+      collocation_seed: 1000
+      final_collocation_digest: eefdd9aa013e7bb86b9a037cddc23396d5478a6dd830377a11893d46ac70c456
+      b_init_sha256: 999b91f693943906f617ec06d5bf2a28c9d89d760a5e403f17067a27726e44b7
+    - of: g2_r3
+      records: results/g2/r3/independent_verification.json
+      seed: 3
+      collocation_seed: 1003
+      final_collocation_digest: 5499a95c6a05a223236efccd4a74ae1af68e194e58d4a9ab46d9f047be30899b
+      b_init_sha256: 999b91f693943906f617ec06d5bf2a28c9d89d760a5e403f17067a27726e44b7
+
+  budget:
+    # PROPOSED, NOT AUTHORISED. Notebook wall-time guard; see section 12.6 for the basis.
+    gpu_hours: 2.0
