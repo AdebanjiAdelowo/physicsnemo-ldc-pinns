@@ -1,0 +1,14 @@
+{
+ "notebook_elapsed_seconds": 1275.1,
+ "steps_seconds": {
+  "clone": 1.5,
+  "environment": 59.0,
+  "tests": 153.6,
+  "smoke": 10.7,
+  "probe": 241.5,
+  "init": 16.0,
+  "continuation_reference": 390.2,
+  "continuation_random": 391.5,
+  "total_notebook": 1275.1
+ }
+}

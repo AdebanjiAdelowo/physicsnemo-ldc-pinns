@@ -669,3 +669,105 @@ The notebook guard `BUDGET_HOURS = 0.50` limits notebook wall time. The containe
   - The notebook and kernel preparation work for R3.
 - The B re-gating of section 10.3.
 - The full test suite.
+
+## 11. G2-R3 execution and independent CPU verification
+
+Section 10 is the protocol. It was frozen at commit `cc3dd3655b4fdf947124fe5f77966a8e2f56622b` and is not changed here. On 2026-12-05 the R3 session was approved at 0.6 GPU-hours, the upper bound of section 10.6. The kernel `adebanjiadelowo/physicsnemo-ldc-pinns-g2-r3-r3-cc3dd36` was pushed at 20:38 UTC with `REF` set to that commit, `MODE = "R3"` and `BUDGET_HOURS = 0.5`. These three settings are the only differences from the tracked notebook. The later lint commit `552a20c` was not run.
+
+The worker checked out `cc3dd36` on a Tesla T4, and its 144 tests and the CUDA smoke run passed. The probe measured 71.6 ms per continuation step (R2: 70.8 ms) and projected 0.38 h against 0.44 h left. B was unpacked from the pilot kernel output and its manifest and `init.pt` verified. All eleven amended gates passed. The two continuation commands took 390.2 s (B) and 391.5 s (A). A started 898.6 s (0.25 h) into the notebook. The notebook ended with `STATUS: complete` and its timing record reports 1275.1 s (0.354 h; R2: 0.356 h). Kaggle reported COMPLETE about 22 minutes after the push. None of the stop conditions of section 10.5 fired. See [execution excerpts](../results/g2/r3/kaggle_execution.json), [timing](../results/g2/r3/g2r3-timing.json) and [probe](../results/g2/r3/g2r3-probe.json).
+
+### 11.1 Integrity and reproduction
+
+The three archives match the outer manifest [`g2r3-SHA256SUMS.txt`](../results/g2/r3/g2r3-SHA256SUMS.txt) and were extracted at the repository root into the ignored `runs/g2_r3/`. The CPU commands of section 10.5 were run as written: `analyse_g2.py --config g2_r3`, `verify_g2_r2.py --config g2_r3 --threads 2`, `plot_g2_r2.py --records results/g2/r3` and `pytest -q` (144 passed). The checks give the following results:
+
+- Every member of the three archives matches the extracted copy and the four internal manifests.
+- Each arm has the 11 registered checkpoints, ends at step 5000, and has identical A/B cumulative collocation digests at steps 10 to 5000, drawn from seed 1003.
+- No R3 digest equals an R2 digest. The flag `collocation stream repeats the replicated run` is false.
+- The A weight matrices at step 0 equal the seed-3 initialisation and differ from seed 0's.
+- The B step-0 state equals the archived `init.pt`. The B0 paired-loss estimate on the registered draws equals R2's to the last digit (0.001523267), as it must for an unchanged B and unchanged evaluation draws.
+- The GPU B gate record agrees with the CPU re-gating record [`reference_gates_amended_cpu.json`](../results/g2/r3/reference_gates_amended_cpu.json) to within 1e-4 relative on every field, derivative and wall metric. Only the informational sampled-loss estimates differ (up to 19% for the small `v_no_slip` term), because the GPU sampler draws different points.
+- The original analysis and the independent recomputation agree exactly: the largest absolute difference across the classification quantities is 0.
+- Rerunning the plot script reproduces all twelve figures byte for byte.
+
+### 11.2 Results and registered reading
+
+| Arm | Step | Reference error | Registered distance | G7 distance | Recirculation / reference | Vertical RMS / U | Loss (25 draws) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A | 0 | 1 | 69.38 | 69.38 | 0.0003353 | 3.323e-05 | 0.505 |
+| A | 10 | 1.17 | 0.4013 | 0.4013 | -0.002534 | 0.002664 | 0.2467 |
+| A | 50 | 1.391 | 0.2493 | 0.2466 | 0.06218 | 0.0005245 | 0.1415 |
+| A | 100 | 0.8886 | 0.5841 | 0.5841 | 0.9571 | 0.05433 | 0.0668 |
+| A | 250 | 0.9067 | 0.2895 | 0.2895 | 0.03566 | 0.001992 | 0.02762 |
+| A | 500 | 0.869 | 0.2449 | 0.2434 | 0.03476 | 0.001996 | 0.02804 |
+| A | 1000 | 0.8981 | 0.2807 | 0.2807 | 0.07482 | 0.001514 | 0.01215 |
+| A | 2000 | 0.8319 | 0.4019 | 0.4008 | 0.4696 | 0.04347 | 0.05607 |
+| A | 3000 | 0.8667 | 0.2566 | 0.2566 | 0.1595 | 0.003567 | 0.02518 |
+| A | 4000 | 0.8929 | 0.2689 | 0.2689 | -0.0008557 | 0.005501 | 0.0193 |
+| A | 5000 | 1.532 | 0.3989 | 0.3989 | -0.0107 | 0.008847 | 0.3099 |
+| B | 0 | 0.01815 | 0.8044 | 0.8043 | 1.006 | 0.1876 | 0.001595 |
+| B | 10 | 2.989 | 0.7798 | 0.7796 | -0.004505 | 0.6578 | 1.028 |
+| B | 50 | 1.283 | 0.1963 | 0.1963 | 0.1297 | 0.03535 | 0.03997 |
+| B | 100 | 1.048 | 0.2374 | 0.2374 | 0.1708 | 0.03411 | 0.02039 |
+| B | 250 | 0.9467 | 0.2306 | 0.2306 | -0.0001673 | 0.02165 | 0.01229 |
+| B | 500 | 0.8336 | 0.2505 | 0.2505 | 0.146 | 0.0195 | 0.007595 |
+| B | 1000 | 0.7982 | 0.3075 | 0.3075 | 0.2574 | 0.02447 | 0.005269 |
+| B | 2000 | 0.7729 | 0.3657 | 0.3657 | 0.4243 | 0.01998 | 0.006717 |
+| B | 3000 | 0.7787 | 0.2578 | 0.2578 | 0.03354 | 0.02693 | 0.002462 |
+| B | 4000 | 0.7305 | 0.3298 | 0.3297 | 0.2725 | 0.03492 | 0.002511 |
+| B | 5000 | 0.7488 | 0.2929 | 0.2928 | 0.1457 | 0.03525 | 0.001266 |
+
+R3 is classified on its own by the unchanged rules of section 8.3, as registered in section 10.4. The independent recomputation gives **Reading B**:
+
+- **Sustained deterioration.** B rose from 1.81% error to 73.05% at step 4000 and 74.88% at step 5000. Both deciding errors exceed 0.30 by more than the 0.03 margin.
+- **Approach to the lid layer.** B's registered distance falls from 0.8044 to 0.2929, below half its initial distance (0.4022) and below its final reference error.
+- **Loss decrease.** The paired B loss change is -0.0002240 with SE 5.682e-05. Its magnitude is 3.9 standard errors, above the registered 2.
+- **A failed.** A ends at 153.2% error, above the 0.6 failure threshold. No deciding quantity lies within 0.03 of its threshold.
+
+Under the table of section 10.4, **Reading B is replicated under a second continuation sampling stream and a second random start, with B's initialisation fixed.**
+
+| Quantity | R2 (seed 0, stream 1000) | R3 (seed 3, stream 1003) |
+|---|---:|---:|
+| B error at steps 4000 / 5000 | 0.7976 / 0.8067 | 0.7305 / 0.7488 |
+| B peak error (step 10) | 2.963 | 2.989 |
+| B registered distance, initial → final | 0.8044 → 0.254 | 0.8044 → 0.2929 |
+| B recirculation / reference, final | 0.09574 | 0.1457 |
+| Paired B loss change (seed 3000) | -0.0004753 (SE 5.28e-05, -31.2%) | -0.0002240 (SE 5.68e-05, -14.7%) |
+| Draws with a negative change | 82 of 100 | 65 of 100 |
+| Paired B loss change (seed 3001) | -0.0006213 (SE 5.31e-05) | -0.0003720 (SE 5.74e-05) |
+| A error at step 5000 | 0.8968 | 1.532 |
+| Continuation commands B / A | 397.3 s / 401.9 s | 390.2 s / 391.5 s |
+
+The qualitative course of B recurs. B deteriorates by the first saved checkpoint: at step 10 its error is 2.989 and its vertical RMS is 0.6578 U. By step 50 it lies about 0.2 from the lid-layer family, and the error stays between 0.73 and 1.05 from step 100 to step 5000. The R3 loss reduction is about half of R2's. It is negative on fewer draws, and its leave-one-draw-out range (-0.0002341 to -0.0002049) excludes zero. It still clears the registered rule.
+
+The pattern of B's diagnostics also recurs:
+
+- Pressure-gradient error grows from 0.02946 to 0.861 (R2: 0.9138), and the momentum imbalance ratio from 0.03488 to 0.6861 (R2: 0.8932).
+- The wall error away from the lid corners rises from 0.004874 to 0.02126 U, and the lid horizontal RMS from 0.01585 to 0.1249 U.
+- As in R2, the net loss reduction comes from horizontal no-slip (-0.0009432) and vertical lid (-0.0001248). Horizontal lid (+0.0004266), all three weighted PDE terms and, unlike R2, vertical no-slip (+0.0002630) increase.
+
+A's final checkpoint lies on a late excursion of the loss. Its 25-draw loss rises from 0.0193 at step 4000 to 0.3099 at step 5000, and the last logged minibatch loss is 0.3355. A was above the failure threshold at every checkpoint from step 10 onwards. A's step-5000 G7 fit is not a lid layer ($\delta$/width 4.40). This affects A's endpoint description only and no B criterion.
+
+The full G7 fits converged at all 22 checkpoints. Profile labels are delta identified (20), at bound (1), unbounded (1), and eps identified (12), at bound (6), unbounded (4). The maximum cheap-versus-full score discrepancies are 0.002679 for A and 0.0002019 for B.
+
+### 11.3 Records and figures
+
+[Checkpoint metrics](../results/g2/r3/verified_checkpoints.csv), [paired draws](../results/g2/r3/paired_draws.csv), [profiles and verification](../results/g2/r3/independent_verification.json), [plot fields](../results/g2/r3/verified_fields.npz), [analysis record](../results/g2/r3/g2_r3.json), [trajectories](../results/g2/r3/trajectories.csv) and [fields](../results/g2/r3/fields.npz). The figures use the R2 plotting script:
+
+- [Reference velocity error](../figures/g2/r3/reference_error.png)
+- [Lid-layer distance](../figures/g2/r3/lid_layer_distance.png)
+- [Objective](../figures/g2/r3/objective.png)
+- [Loss components](../figures/g2/r3/loss_components.png)
+- [Recirculation](../figures/g2/r3/recirculation.png)
+- [Vertical velocity](../figures/g2/r3/vertical_velocity.png)
+- [Velocity fields](../figures/g2/r3/velocity_fields.png)
+- [Streamlines](../figures/g2/r3/streamlines.png)
+- [Centerlines](../figures/g2/r3/centerlines.png)
+- [Fit parameters](../figures/g2/r3/fit_parameters.png)
+- [Paired loss](../figures/g2/r3/paired_loss.png)
+- [G1 and G7 comparison](../figures/g2/r3/g1_g7_comparison.png)
+
+The checkpoints are kept outside Git in `runs/archives/g2-r3-cc3dd36/` and `runs/g2_r3/`.
+
+### 11.4 Scope
+
+R2 and R3 are reported side by side and are not pooled. Together they show the B behaviour under two continuation sampling streams. A had two random starts, but B came from one supervised initialisation (fitted from seed 0) at one Reynolds number, with one architecture, one Adam schedule and a 5000-step budget. Sensitivity to B's own fitting is not tested. The reading remains SUPPORTED BUT LIMITED. The C-specific questions remain open, and G2 remains PARTIAL. No further GPU time is approved.

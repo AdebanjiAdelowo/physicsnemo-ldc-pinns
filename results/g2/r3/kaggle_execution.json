@@ -1,0 +1,134 @@
+{
+  "kernel": "adebanjiadelowo/physicsnemo-ldc-pinns-g2-r3-r3-cc3dd36",
+  "last_run_utc": "2026-12-05T20:38:33.047Z",
+  "worker_status": "COMPLETE",
+  "log_name": "physicsnemo-ldc-pinns-g2-r3-r3-cc3dd36.log",
+  "log_sha256": "9bccc518cbc125d74193328816a2a3c25a7db9639b09cd926dcc91c99d291631",
+  "log_excerpts": [
+    {
+      "stream_name": "stdout",
+      "time": 15.899408291,
+      "data": "commit cc3dd3655b4fdf947124fe5f77966a8e2f56622b\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 236.85167538,
+      "data": "[continuation] reference: 20 steps, 0.0 min, final loss 3.958e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 237.053845938,
+      "data": "[continuation] reference: 20 steps, 0.0 min, final loss 3.958e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 237.262014058,
+      "data": "[continuation] random: 20 steps, 0.0 min, final loss 4.221e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 237.26305937,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 237.464410003,
+      "data": "[continuation] random: 20 steps, 0.0 min, final loss 4.221e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 237.464443641,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 478.787044432,
+      "data": "PROBE: Tesla T4 no pretraining, continuation 71.6 ms/step, peak 909 MB; PROJECTION 0.38 h of 0.44 h\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 478.993978561,
+      "data": "PROBE: Tesla T4 no pretraining, continuation 71.6 ms/step, peak 909 MB; PROJECTION 0.38 h of 0.44 h\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 495.938593549,
+      "data": "[reuse] reference: /kaggle/working/physicsnemo-ldc-pinns/runs/g2_pilot/re0400_seed0/reference/init verified, gates PASS {'velocity_rel_l2': True, 'velocity_rel_l2_core': True, 'centreline_rms': True, 'psi_min_ratio': True, 'vortex_centre': True, 'no_slip': True, 'lid': True, 'gradient': True, 'continuity': True, 'momentum': True, 'pressure_gradient': True}\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 496.140841705,
+      "data": "[reuse] reference: /kaggle/working/physicsnemo-ldc-pinns/runs/g2_pilot/re0400_seed0/reference/init verified, gates PASS {'velocity_rel_l2': True, 'velocity_rel_l2_core': True, 'centreline_rms': True, 'psi_min_ratio': True, 'vortex_centre': True, 'no_slip': True, 'lid': True, 'gradient': True, 'continuity': True, 'momentum': True, 'pressure_gradient': True}\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 508.483206219,
+      "data": "[skip] reference init verified, gates PASS\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 508.685431975,
+      "data": "[skip] reference init verified, gates PASS\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 882.350654263,
+      "data": "[continuation] reference: 5000 steps, 6.2 min, final loss 1.444e-03\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 882.561320409,
+      "data": "[continuation] reference: 5000 steps, 6.2 min, final loss 1.444e-03\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 882.781382099,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 882.984017974,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 898.605342444,
+      "data": "[skip] reference init verified, gates PASS\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 898.807573611,
+      "data": "[skip] reference init verified, gates PASS\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 1273.174911558,
+      "data": "[continuation] random: 5000 steps, 6.2 min, final loss 3.355e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 1273.382337661,
+      "data": "[continuation] random: 5000 steps, 6.2 min, final loss 3.355e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 1273.61271402,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 1273.814906476,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 1283.347492705,
+      "data": "STATUS: complete\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 1283.36441893,
+      "data": "Elapsed: 0.35 h. MODE R3. STATUS complete.\n"
+    }
+  ]
+}
