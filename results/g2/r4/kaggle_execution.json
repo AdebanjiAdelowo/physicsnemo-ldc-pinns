@@ -1,0 +1,185 @@
+{
+  "kernel": "adebanjiadelowo/physicsnemo-ldc-pinns-g2-r4-r4-77bd164",
+  "pushed_utc": "2026-12-05T23:36:38Z",
+  "last_run_utc": "2026-12-06T02:03:43.547Z",
+  "worker_status": "COMPLETE",
+  "log_name": "physicsnemo-ldc-pinns-g2-r4-r4-77bd164.log",
+  "log_sha256": "2ac5803af4b787de3afb2f5356df0fc332f4f4e9ca1eafbcd11117e09b3a823b",
+  "log_excerpts": [
+    {
+      "stream_name": "stdout",
+      "time": 16.54501023,
+      "data": "commit 77bd164c4d1668fffd7a7ab7110e9b7b3d6796f0\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 263.350699188,
+      "data": "[gates] reference: PASS after 20 steps (0.0 min) {'velocity_rel_l2': True, 'velocity_rel_l2_core': True, 'centreline_rms': True, 'psi_min_ratio': True, 'vortex_centre': True, 'no_slip': True, 'lid': True, 'gradient': True, 'continuity': True, 'momentum': True, 'pressure_gradient': True}\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 263.55303776,
+      "data": "[gates] reference: PASS after 20 steps (0.0 min) {'velocity_rel_l2': True, 'velocity_rel_l2_core': True, 'centreline_rms': True, 'psi_min_ratio': True, 'vortex_centre': True, 'no_slip': True, 'lid': True, 'gradient': True, 'continuity': True, 'momentum': True, 'pressure_gradient': True}\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 263.849456919,
+      "data": "[continuation] reference: 20 steps, 0.0 min, final loss 3.186e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 264.051905742,
+      "data": "[continuation] reference: 20 steps, 0.0 min, final loss 3.186e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 264.271422663,
+      "data": "[continuation] random: 20 steps, 0.0 min, final loss 3.553e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 264.272403502,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 264.473786484,
+      "data": "[continuation] random: 20 steps, 0.0 min, final loss 3.553e-01\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 264.47382345,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 543.960336129,
+      "data": "PROBE: Tesla T4 pretraining (reference) 142.4 ms/step, continuation 71.8 ms/step, peak 2173 MB; PROJECTION 1.57 h of 1.93 h\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 544.166977232,
+      "data": "PROBE: Tesla T4 pretraining (reference) 142.4 ms/step, continuation 71.8 ms/step, peak 2173 MB; PROJECTION 1.57 h of 1.93 h\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 545.946719523,
+      "data": "PROJECTION (worst case): 1.57 h = pretraining 1.19 h + continuation 0.23 h + overhead 0.15 h; left of BUDGET_HOURS: 1.85 h\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5261.146869645,
+      "data": "[gate] reference step 30000: pass {'velocity_rel_l2': True, 'velocity_rel_l2_core': True, 'centreline_rms': True, 'psi_min_ratio': True, 'vortex_centre': True, 'no_slip': True, 'lid': True, 'gradient': True, 'continuity': True, 'momentum': True, 'pressure_gradient': True}\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5261.354640124,
+      "data": "[gate] reference step 30000: pass {'velocity_rel_l2': True, 'velocity_rel_l2_core': True, 'centreline_rms': True, 'psi_min_ratio': True, 'vortex_centre': True, 'no_slip': True, 'lid': True, 'gradient': True, 'continuity': True, 'momentum': True, 'pressure_gradient': True}\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5265.30613817,
+      "data": "[gates] reference: PASS after 30000 steps (78.5 min) {'velocity_rel_l2': True, 'velocity_rel_l2_core': True, 'centreline_rms': True, 'psi_min_ratio': True, 'vortex_centre': True, 'no_slip': True, 'lid': True, 'gradient': True, 'continuity': True, 'momentum': True, 'pressure_gradient': True}\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5265.508396862,
+      "data": "[gates] reference: PASS after 30000 steps (78.5 min) {'velocity_rel_l2': True, 'velocity_rel_l2_core': True, 'centreline_rms': True, 'psi_min_ratio': True, 'vortex_centre': True, 'no_slip': True, 'lid': True, 'gradient': True, 'continuity': True, 'momentum': True, 'pressure_gradient': True}\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5268.134655162,
+      "data": "G2 INIT COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5268.336958392,
+      "data": "G2 INIT COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5271.046099849,
+      "data": "packed /kaggle/working/g2r4-init.zip (18.7 MB) 02eb56c75280\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5277.862763061,
+      "data": "[skip] reference init verified, gates PASS\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5278.065082658,
+      "data": "[skip] reference init verified, gates PASS\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5656.237704475,
+      "data": "[continuation] reference: 5000 steps, 6.3 min, final loss 1.261e-03\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5656.444272751,
+      "data": "[continuation] reference: 5000 steps, 6.3 min, final loss 1.261e-03\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5656.664584922,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5656.866786551,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5665.779336645,
+      "data": "packed /kaggle/working/g2r4-reference.zip (145.9 MB) 7241d62c52e6\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5672.596977798,
+      "data": "[skip] reference init verified, gates PASS\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 5672.799685645,
+      "data": "[skip] reference init verified, gates PASS\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 6050.458584769,
+      "data": "[continuation] random: 5000 steps, 6.3 min, final loss 1.209e-02\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 6050.668481665,
+      "data": "[continuation] random: 5000 steps, 6.3 min, final loss 1.209e-02\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 6050.893708521,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 6051.096310179,
+      "data": "G2 RUN COMPLETE\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 6060.291863979,
+      "data": "packed /kaggle/working/g2r4-random.zip (143.9 MB) 56d0ab4eb268\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 6060.292910628,
+      "data": "STATUS: complete\n"
+    },
+    {
+      "stream_name": "stdout",
+      "time": 6060.310706051,
+      "data": "Elapsed: 1.68 h. MODE R4. STATUS complete.\n"
+    }
+  ]
+}
