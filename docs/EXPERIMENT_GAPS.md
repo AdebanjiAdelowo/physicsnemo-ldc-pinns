@@ -2,7 +2,7 @@
 
 What the evidence in this repository does not yet cover, ordered by how much each gap limits the conclusions. Findings F1 to F17 refer to [SCIENTIFIC_AUDIT.md](SCIENTIFIC_AUDIT.md).
 
-Status: **DONE** means run and reported. **PENDING** means fully specified, with commands that exist in this repository. **NOT IMPLEMENTED** means a design only, with no code. G1 ([FULL_BUDGET_STUDY.md](FULL_BUDGET_STUDY.md)) and G7 ([LID_LAYER_STUDY.md](LID_LAYER_STUDY.md)) are complete. G2 includes a completed A/B comparison and unresolved C-specific questions.
+Status: **DONE** means run and reported. **PENDING** means fully specified, with commands that exist in this repository. **NOT IMPLEMENTED** means a design only, with no code. G1 ([FULL_BUDGET_STUDY.md](FULL_BUDGET_STUDY.md)), G5 ([PRESSURE_STUDY.md](PRESSURE_STUDY.md)) and G7 ([LID_LAYER_STUDY.md](LID_LAYER_STUDY.md)) are complete. G6 and G10 have CPU-side work done and a GPU or memory-bound step left PENDING. G2 includes a completed A/B comparison and unresolved C-specific questions.
 
 ## Budgets that must not be conflated
 
@@ -144,13 +144,18 @@ uv run python scripts/train.py --config local name=local_collapse study.reynolds
 
 Cost: 7 × 30 min of MPS. Each run also writes a checkpoint, and `audit.py`'s `network_state` reports whether its last hidden layer is saturated. To capture the event itself, save checkpoints every 100 steps around the collapse (not implemented).
 
-## G5. Pressure: NOT IMPLEMENTED
+## G5. Pressure: DONE
 
-Recover the reference pressure from $\psi$ by solving $\Delta p = 2(u_x v_y - u_y v_x)$ with Neumann data $\partial_n p$ from the momentum equation at the walls, fix the mean, and compare $p - \bar p$ with the network.
+**Outcome.** The reference pressure was recovered on CPU at Re = 10, 100 and 400 from the stored 513-node stream function. Report: [PRESSURE_STUDY.md](PRESSURE_STUDY.md); records: `results/audit/pressure_reference.json`, `pressure_networks.json`, `pressure_fields.npz`; code: `src/pinn_cavity/pressure.py`, `scripts/pressure_study.py`; tests: `tests/test_pressure.py`.
 
-Cost: one sparse solve per Reynolds number on CPU, seconds to minutes. The wall Neumann data are singular at the lid corners and need care.
+- The Neumann problem $\Delta p = 2(u_x v_y - u_y v_x)$, $\partial_n p = \mathbf n\cdot g$ (momentum equation at the walls), mean zero, is solved in its weak form (least-squares projection of $g$ onto gradients). The singular Stokes pressure of each lid corner is subtracted analytically and added back.
+- Validation: second order on Kovasznay flow (manufactured, known pressure); 257 against 513 nodes differs by 0.14% to 0.61% at least 0.1 L from the lid corners (observed order 1.2 to 2.1); $\nabla p$ matches the momentum target to 0.28% to 0.34% there; the corner treatment (exclusion radius 0.01 to 0.05 L, with or without subtraction) changes $p$ by at most 0.7% at least 0.05 L from the corners.
+- Negative result: the strong form with nodal Neumann data from the wall vorticity is second order on smooth data but diverges on the cavity, by a left-right tilt of order $1/h$ caused by the lid-corner wall data. It is reported, not used.
+- Networks (19 checkpoints, as in G7): at Re = 10 the pressure pattern is right (core correlation 0.97 to 1.00) with 43% to 82% of the amplitude, relative error 0.20 to 0.60 in the core. At Re = 100 and 400, 10 of 12 networks carry at most 7% of the reference pressure amplitude in the core (error about 1, as for a constant); the two best upstream-budget networks at Re = 100 keep about a quarter.
 
-## G6. A second reference at Re = 10 and 400: NOT IMPLEMENTED
+The original plan was: recover the reference pressure from $\psi$ by solving $\Delta p = 2(u_x v_y - u_y v_x)$ with Neumann data $\partial_n p$ from the momentum equation at the walls, fix the mean, and compare $p - \bar p$ with the network; one sparse solve per Reynolds number on CPU; the wall Neumann data are singular at the lid corners and need care.
+
+## G6. A second reference at Re = 10 and 400: feasibility estimated, solve PENDING
 
 At Re = 10 and 400 the reference is checked by grid convergence and by its agreement with benchmarks at neighbouring Re, not by an independent solver. Options:
 
@@ -158,6 +163,26 @@ At Re = 10 and 400 the reference is checked by grid convergence and by its agree
 - a spectral or finite-element solver.
 
 The network errors are at least 60 times the estimated reference error, so this gap cannot change any conclusion. It matters only if the network errors fall below a few percent.
+
+**Feasibility of the 1025-node solve (2026-12-06, CPU, not run).** `scripts/estimate_g6_cost.py` assembles the solver's Newton Jacobian at a converged Re = 100 solution and factorises it with the solver's own `splu` call, each grid in a fresh process (record: `results/audit/g6_feasibility.json`, tests: `tests/test_g6_feasibility.py`). Measured on the Apple M3 Pro:
+
+| Nodes per side | Unknowns | LU nonzeros | Factorisation | Peak memory of the process |
+|---|---|---|---|---|
+| 65 | 8 450 | $9.2 \times 10^5$ | 0.02 s | 0.33 GiB |
+| 129 | 33 282 | $5.2 \times 10^6$ | 0.13 s | 0.48 GiB |
+| 257 | 132 098 | $2.8 \times 10^7$ | 0.82 s | 0.69 GiB |
+| 513 | 526 338 | $1.4 \times 10^8$ | 6.5 s | 2.19 GiB |
+| 1025 (extrapolated) | 2 101 250 | $7.2 \times 10^8$ | about 50 s | about 11 GB |
+
+The extrapolation is a power law in the number of unknowns through 257 and 513 nodes (LU fill exponent 1.17, time exponent 1.47). Memory is projected from the LU storage (12 bytes per nonzero, $8.7$ GB) times the largest measured ratio of peak memory to LU storage (1.2 to 1.3), plus the process baseline. A full solve with continuation needs 4 (Re = 10), 5 (Re = 100) and 10 (Re = 400, through Re = 100) factorisations, so the factorisations take about 3, 4 and 9 minutes. On 513 nodes the whole solve took about four times its factorisation time (104 s at Re = 10 in the `full` study metadata), so a 1025-node solve should take roughly 15 min (Re = 10) to 40 min (Re = 400) of CPU.
+
+**Decision.** Time is affordable; memory is the constraint. About 11 GB is more than half of this machine's 18 GB while other sessions run, so the solve is left PENDING. Run it only when the machine is otherwise idle (check `memory_pressure` first) or on a CPU machine with at least 32 GB:
+
+```bash
+PYTHONPATH=src uv run --frozen --offline python -c "from pinn_cavity import reference as r; [r.load_or_solve(float(re), 1025, 0.1, 0.1, 1.0, 'data') for re in (10, 400)]"
+```
+
+This writes `data/reference_re10_n1025_*.npz` and `data/reference_re400_n1025_*.npz` (about 25 MB each, not tracked). Comparing them with the 513-node references, and the pressure of G5 on them, needs no new code beyond a short script.
 
 ## G7. Is the trained field a lid layer: DONE
 
@@ -178,13 +203,56 @@ All runs used Apple MPS in float32. G1 adds CUDA. Neither result is bitwise repr
 
 The same configuration and seed ends at 0.383 on MPS and 0.350 on CUDA. Repeating one configuration several times per device, with the same seed, would separate device from seed effects. Cost: one upstream-budget run is about 53 min on a T4.
 
-## G10. Final-iterate sensitivity: PENDING, CPU only for the analysis
+## G10. Final-iterate sensitivity: analysis DONE on the recorded histories, snapshot run PENDING
 
-The recipe keeps the last iterate. `full/re0010_seed2` ends on a loss spike (error 0.30 at step 9000, 0.50 at step 10 000). Saving checkpoints every 1000 steps, or ending with a lower learning rate, would show how much of the reported spread comes from where spikes fall. This changes the recipe's outputs, not its training, if done by extra checkpoints only.
+The recipe keeps the last iterate. `full/re0010_seed2` ends on a loss spike (error 0.30 at step 9000, 0.50 at step 10 000). Saving snapshots every 1000 steps shows how much of the reported spread comes from where spikes fall. This changes the recipe's outputs, not its training.
+
+**Implemented (CPU).**
+
+- `training.checkpoint_every` (absent by default, so every existing config and record is unchanged) saves model-only snapshots to `runs/<study>/<run>/iterates/model_step*.pt`. A snapshot draws no random number and does not touch the optimiser; a test confirms that a run with snapshots ends with exactly the loss of the same run without them, and that the last snapshot equals the final checkpoint. `configs/g10.yaml` is `configs/full.yaml` with `checkpoint_every: 1000`.
+- `src/pinn_cavity/iterate_spread.py` summarises each run's final value against its window of late iterates (median, range, rank of the final value), and compares, across seeds, the spread of the final values with that of the window medians.
+- `scripts/analyse_iterates.py --source iterates` recomputes for every snapshot the velocity error (full 513-node grid and core), the pressure error against G5's reference, and the loss of the example on fixed collocation draws. `--source histories` uses the velocity error that training already recorded.
+- `scripts/results.py iterates` archives the snapshots, and `kaggle/prepare_kernel.py --config g10` writes a kernel that runs step B with `configs/g10.yaml` and saves that archive. The tracked notebook is not modified.
+- Tests: `tests/test_iterate_spread.py` (synthetic trajectories, a 20-step CPU study with snapshots every 5 steps, the kernel and the archive).
+
+**Result from the recorded histories (no new run).** The velocity error recorded during training (every 1000 steps in `full`, every 500 in `local`, on every 4th node of the reference grid), window = second half of training (6 iterates per run). Records: `results/audit/iterate_spread_full_history.json`, `iterate_spread_local_history.json`.
+
+| Study | Re | range of final errors over seeds | range of window medians | mean shift of a final from its window median | runs whose final is the worst of its window |
+|---|---|---|---|---|---|
+| full | 10 | 0.153 | 0.057 | 0.068 | `re0010_seed2` |
+| full | 100 | 0.178 | 0.095 | 0.083 | none |
+| full | 400 | 0.042 | 0.010 | 0.015 | `re0400_seed0` |
+| local | 10 | 0.017 | 0.055 | 0.040 | none |
+| local | 100 | 0.797 | 0.029 | 0.265 | `re0100_seed2` (the constant-field collapse) |
+| local | 400 | 0.205 | 0.075 | 0.045 | none |
+
+At the upstream budget the seed range of the reported final errors is 1.9 to 4.2 times the range of the window medians, so where the last step falls widens the reported spread substantially; at Re = 10 the final iterate of seed 2 is its worst late iterate. The effect runs both ways: at Re = 100 the finals of seeds 1 and 2 (0.655 and 0.642) lie 0.07 and 0.18 below their window medians, so the two best reported Re = 100 errors are partly a favourable last step. The conclusions of G1 do not change: at Re = 100 and 400 every window median is 0.72 or more. These numbers come from the tracked error on a 129-node subgrid and from iterates that were never saved, so they cannot be extended to the core error, the pressure or the loss. That needs the snapshot run below.
+
+**PENDING: snapshot run on Kaggle (not run; needs approval of about 8 GPU-hours, or 2.8 for Re = 10 only).**
+
+Cost basis: G1 trained the same nine runs in 7.8 GPU-hours on a T4 (0.87 h per run), plus 0.09 to 0.16 h of setup, tests, probe and packaging per session. Saving ten 5 MB snapshots per run adds seconds. Estimate: 3 sessions, about 2.8 h each, 8.1 to 8.3 GPU-hours in total; Re = 10 alone, where the spike was seen, is one session of about 2.8 h. Outputs: about 160 MB of snapshots and 50 MB of final checkpoints per session, 0.6 GB for all three (19 GB of local disk are free). CUDA training is not bitwise reproducible, so the new runs will not repeat G1's numbers exactly; the spread is measured within the new runs and compared with G1 statistically.
+
+```bash
+# after "commit and push" of the commit to run:
+SHA=$(git rev-parse HEAD)
+for RE in 10 100 400; do
+  uv run --frozen --offline python kaggle/prepare_kernel.py --ref $SHA --reynolds $RE --run-full --config g10 --budget-hours 4 --out /tmp/kernel-g10-re$RE
+  /opt/anaconda3/bin/kaggle kernels push -p /tmp/kernel-g10-re$RE      # kernel adebanjiadelowo/physicsnemo-ldc-pinns-g10-re$RE-${SHA:0:7}
+done
+# when each session has finished:
+for RE in 10 100 400; do
+  /opt/anaconda3/bin/kaggle kernels output adebanjiadelowo/physicsnemo-ldc-pinns-g10-re$RE-${SHA:0:7} -p runs/archives/g10-${SHA:0:7}/re$RE
+done
+uv run --frozen --offline python scripts/results.py merge runs/g10 runs/archives/g10-${SHA:0:7}/re10 runs/archives/g10-${SHA:0:7}/re100 runs/archives/g10-${SHA:0:7}/re400
+uv run --frozen --offline python scripts/evaluate.py --config g10 device=cpu
+uv run --frozen --offline python scripts/analyse_iterates.py --source iterates --study g10 --out results/audit/iterate_spread_g10.json
+```
+
+The CPU analysis takes about 10 s per snapshot (measured on a `full` checkpoint), so about 15 min for 90 snapshots. That is above the 10-minute threshold, so check `memory_pressure` and ask before running it, or pass `--loss-batches 2` to shorten it. For one Reynolds number, add `"study.reynolds=[10]"` to the last three commands.
 
 ## Order of work
 
 1. G1: done and verified.
 2. G7 is complete. G2-R2, R3 and R4 cover objective reduction from two independently fitted accurate starts at one Reynolds number, under three continuation streams. Other Reynolds numbers, other fitting methods and the C-specific questions remain open.
 3. G3 (A1, A2 first): tests the cause, after approval of the methodological change.
-4. G4, G5, G6: strengthen secondary points.
+4. G5 is complete. G4, G6 (1025-node solve, memory-bound) and G10 (snapshot run, GPU) strengthen secondary points.

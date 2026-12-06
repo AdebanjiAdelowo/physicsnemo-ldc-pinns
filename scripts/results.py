@@ -2,6 +2,7 @@
 
     python scripts/results.py package runs/full              # on the GPU machine: runs/full.zip
     python scripts/results.py bundle runs/full               # on the GPU machine: runs/full_eval_bundle.zip
+    python scripts/results.py iterates runs/g10              # on the GPU machine: runs/g10_iterates.zip (gap G10)
     python scripts/results.py publish runs/full.zip          # locally: results/full/
     python scripts/results.py publish runs/local             # from a local run directory
     python scripts/results.py merge runs/full <session>...   # locally: sessions of one study into runs/full
@@ -57,6 +58,19 @@ def bundle(study_dir: Path) -> Path:
     if not any(p.suffix == ".mdlus" for p in files):
         raise SystemExit(f"cannot build the bundle: no checkpoint of step {steps} under {study_dir}")
     archive = study_dir.parent / f"{study_dir.name}_eval_bundle.zip"
+    root = study_dir.parents[1]
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as z:
+        for path in files:
+            z.write(path, path.relative_to(root))
+    return archive
+
+
+def iterates(study_dir: Path) -> Path:
+    """Zip the model snapshots of ``training.checkpoint_every`` (gap G10), with paths relative to the repository."""
+    files = sorted(p for p in study_dir.glob("*/iterates/model_step*.pt") if p.is_file())
+    if not files:
+        raise SystemExit(f"no iterates under {study_dir}")
+    archive = study_dir.parent / f"{study_dir.name}_iterates.zip"
     root = study_dir.parents[1]
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_STORED) as z:
         for path in files:
@@ -124,6 +138,8 @@ def main() -> None:
     p.add_argument("study", type=Path)
     p = sub.add_parser("bundle", help="zip the final checkpoints")
     p.add_argument("study", type=Path)
+    p = sub.add_parser("iterates", help="zip the model snapshots saved every training.checkpoint_every steps")
+    p.add_argument("study", type=Path)
     p = sub.add_parser("publish", help="copy a study directory or archive into results/")
     p.add_argument("source", type=Path)
     p.add_argument("--force", action="store_true")
@@ -135,6 +151,8 @@ def main() -> None:
         print(package(args.study.resolve()))
     elif args.command == "bundle":
         print(bundle(args.study.resolve()))
+    elif args.command == "iterates":
+        print(iterates(args.study.resolve()))
     elif args.command == "merge":
         print(merge(args.target.resolve(), [s.resolve() for s in args.sessions]))
     else:

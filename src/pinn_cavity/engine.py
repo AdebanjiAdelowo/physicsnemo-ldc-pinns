@@ -96,6 +96,26 @@ def validate_study(cfg: DictConfig) -> None:
         raise ValueError("reference.grid must be odd so that the centrelines are grid lines.")
     if cfg.training.steps % cfg.training.log_every or cfg.training.steps % cfg.training.error_every:
         raise ValueError("training.steps must be a multiple of training.log_every and training.error_every.")
+    every = checkpoint_every(cfg)
+    if every is not None and (int(every) != every or every <= 0 or cfg.training.steps % every):
+        raise ValueError("training.checkpoint_every must be a positive divisor of training.steps.")
+
+
+def checkpoint_every(cfg: DictConfig) -> int | None:
+    """Steps between model-only snapshots of the iterate (gap G10); ``None`` when the key is absent or null."""
+    value = cfg.training.get("checkpoint_every")
+    return None if value is None else int(value)
+
+
+def iterate_path(run_dir: Path, step: int) -> Path:
+    return Path(run_dir) / "iterates" / f"model_step{step:06d}.pt"
+
+
+def save_iterate(model, run_dir: Path, step: int) -> None:
+    """Model weights only, on CPU. No random number is drawn, so training is unchanged."""
+    path = iterate_path(run_dir, step)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save({k: v.detach().cpu().clone() for k, v in model.state_dict().items()}, path)
 
 
 class Cavity:
@@ -275,6 +295,8 @@ def train_run(cfg: DictConfig, reynolds: int, seed: int, run_dir: Path, device: 
     synchronise(device)
     start = time.perf_counter()
     tracking_seconds = 0.0
+    iterate_seconds = 0.0
+    every = checkpoint_every(cfg)
 
     for i in range(1, steps + 1):
         optimizer.zero_grad()
@@ -288,6 +310,11 @@ def train_run(cfg: DictConfig, reynolds: int, seed: int, run_dir: Path, device: 
         phy_loss.backward()
         optimizer.step()
         scheduler.step()
+        if every is not None and i % every == 0:
+            synchronise(device)
+            tick = time.perf_counter()
+            save_iterate(model, run_dir, i)
+            iterate_seconds += time.perf_counter() - tick
 
         if i % cfg.training.log_every == 0 or i == 1:
             row = {"step": i, "learning_rate": learning_rate, "loss": phy_loss.item()}
@@ -324,9 +351,12 @@ def train_run(cfg: DictConfig, reynolds: int, seed: int, run_dir: Path, device: 
         "final_loss_terms": {name: history[-1][name] for name in LOSS_TERMS},
         "train_seconds": train_seconds,
         "error_tracking_seconds": tracking_seconds,
-        "seconds_per_step": (train_seconds - tracking_seconds) / steps,
+        "seconds_per_step": (train_seconds - tracking_seconds - iterate_seconds) / steps,
         "peak_train_memory_mb": torch.cuda.max_memory_allocated() / 2**20 if device.type == "cuda" else None,
     }
+    if every is not None:
+        metrics["checkpoint_every"] = every
+        metrics["iterate_seconds"] = iterate_seconds
     write_json(run_dir / "train_metrics.json", metrics)
     return metrics
 

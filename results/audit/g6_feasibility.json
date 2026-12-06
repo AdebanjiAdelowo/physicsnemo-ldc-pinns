@@ -1,0 +1,111 @@
+{
+  "settings": {
+    "reynolds_for_timing": 100,
+    "solver": "scipy.sparse.linalg.splu, default options (as reference.solve_cavity)",
+    "fit": "power law in the number of unknowns through the two finest measured grids",
+    "target_nodes_per_side": 1025
+  },
+  "measured": [
+    {
+      "nodes_per_side": 65,
+      "unknowns": 8450,
+      "jacobian_nnz": 60299,
+      "lu_nnz": 917166,
+      "lu_bytes_estimate": 11005992,
+      "assemble_seconds": 0.0026377500034868717,
+      "factor_seconds": 0.01861191599891754,
+      "solve_seconds": 0.0005001249955967069,
+      "peak_rss_bytes": 356204544,
+      "peak_rss_before_factor_bytes": 356204544,
+      "rss_at_start_bytes": 311181312
+    },
+    {
+      "nodes_per_side": 129,
+      "unknowns": 33282,
+      "jacobian_nnz": 243467,
+      "lu_nnz": 5167150,
+      "lu_bytes_estimate": 62005800,
+      "assemble_seconds": 0.007673957996303216,
+      "factor_seconds": 0.1281511249981122,
+      "solve_seconds": 0.0032061669990071096,
+      "peak_rss_bytes": 518176768,
+      "peak_rss_before_factor_bytes": 512557056,
+      "rss_at_start_bytes": 309985280
+    },
+    {
+      "nodes_per_side": 257,
+      "unknowns": 132098,
+      "jacobian_nnz": 978443,
+      "lu_nnz": 28093145,
+      "lu_bytes_estimate": 337117740,
+      "assemble_seconds": 0.024138208995282184,
+      "factor_seconds": 0.8206840410057339,
+      "solve_seconds": 0.016601667004579213,
+      "peak_rss_bytes": 743014400,
+      "peak_rss_before_factor_bytes": 375472128,
+      "rss_at_start_bytes": 311296000
+    },
+    {
+      "nodes_per_side": 513,
+      "unknowns": 526338,
+      "jacobian_nnz": 3922955,
+      "lu_nnz": 142381993,
+      "lu_bytes_estimate": 1708583916,
+      "assemble_seconds": 0.09513429099752102,
+      "factor_seconds": 6.506045083995559,
+      "solve_seconds": 0.12464191699837102,
+      "peak_rss_bytes": 2348122112,
+      "peak_rss_before_factor_bytes": 569589760,
+      "rss_at_start_bytes": 311525376
+    }
+  ],
+  "newton_steps_on_257_nodes": {
+    "10": {
+      "10.0": 4
+    },
+    "100": {
+      "100.0": 5
+    },
+    "400": {
+      "100.0": 5,
+      "400.0": 5
+    }
+  },
+  "fits": {
+    "lu_nnz": {
+      "exponent": 1.1740368227863407,
+      "coefficient": 27.319931532197707
+    },
+    "factor_seconds": {
+      "exponent": 1.4976487021120588,
+      "coefficient": 1.7574071025147623e-08
+    },
+    "peak_rss_bytes": {
+      "exponent": 0.8323612268999,
+      "coefficient": 40603.339235230545
+    }
+  },
+  "projection_1025": {
+    "nodes_per_side": 1025,
+    "unknowns": 2101250,
+    "lu_nnz": 723271360.6594546,
+    "factor_seconds": 51.72767258920113,
+    "peak_rss_bytes": 7432707957.386149,
+    "lu_bytes_estimate": 8679256327.913456,
+    "peak_over_lu_bytes_measured": [
+      1.2806160838643497,
+      1.1919793443730393
+    ],
+    "peak_rss_bytes_from_lu": 11426320625.507406,
+    "newton_factorisations_per_reynolds_number": {
+      "10": 4,
+      "100": 5,
+      "400": 10
+    },
+    "total_factor_hours": {
+      "10": 0.05747519176577903,
+      "100": 0.07184398970722379,
+      "400": 0.14368797941444758
+    }
+  }
+}

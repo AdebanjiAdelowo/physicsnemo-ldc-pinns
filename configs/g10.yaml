@@ -1,0 +1,12 @@
+# Gap G10: final-iterate sensitivity. The upstream-budget study (configs/full.yaml) unchanged, plus
+# model-only snapshots of the iterate every 1000 steps in runs/g10/<run>/iterates/. Saving a snapshot
+# draws no random number and does not touch the optimiser, so training is the same as in `full`.
+# Protocol and cost: docs/EXPERIMENT_GAPS.md, G10. PENDING: not run.
+defaults:
+  - full
+  - _self_
+
+name: g10
+
+training:
+  checkpoint_every: 1000
