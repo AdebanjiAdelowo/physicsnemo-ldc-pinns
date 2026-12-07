@@ -203,7 +203,7 @@ All runs used Apple MPS in float32. G1 adds CUDA. Neither result is bitwise repr
 
 The same configuration and seed ends at 0.383 on MPS and 0.350 on CUDA. Repeating one configuration several times per device, with the same seed, would separate device from seed effects. Cost: one upstream-budget run is about 53 min on a T4.
 
-## G10. Final-iterate sensitivity: analysis DONE on the recorded histories, snapshot run PENDING
+## G10. Final-iterate sensitivity: DONE at Re = 10, snapshot runs at Re = 100 and 400 PENDING
 
 The recipe keeps the last iterate. `full/re0010_seed2` ends on a loss spike (error 0.30 at step 9000, 0.50 at step 10 000). Saving snapshots every 1000 steps shows how much of the reported spread comes from where spikes fall. This changes the recipe's outputs, not its training.
 
@@ -228,7 +228,32 @@ The recipe keeps the last iterate. `full/re0010_seed2` ends on a loss spike (err
 
 At the upstream budget the seed range of the reported final errors is 1.9 to 4.2 times the range of the window medians, so where the last step falls widens the reported spread substantially; at Re = 10 the final iterate of seed 2 is its worst late iterate. The effect runs both ways: at Re = 100 the finals of seeds 1 and 2 (0.655 and 0.642) lie 0.07 and 0.18 below their window medians, so the two best reported Re = 100 errors are partly a favourable last step. The conclusions of G1 do not change: at Re = 100 and 400 every window median is 0.72 or more. These numbers come from the tracked error on a 129-node subgrid and from iterates that were never saved, so they cannot be extended to the core error, the pressure or the loss. That needs the snapshot run below.
 
-**PENDING: snapshot run on Kaggle (not run; needs approval of about 8 GPU-hours, or 2.8 for Re = 10 only).**
+**Snapshot run at Re = 10 (done, 2026-12-07).** One Kaggle session (kernel `adebanjiadelowo/physicsnemo-ldc-pinns-g10-re10-eca3d98`, commit `eca3d98`, Tesla T4): 184 tests passed on the GPU, three runs of `configs/g10.yaml` at Re = 10, 306 ms per step, 2.70 h for the session. The CPU re-evaluation of the final checkpoints matches the GPU evaluation to $6 \times 10^{-8}$ relative. `scripts/analyse_iterates.py --source iterates` analysed the 30 snapshots in 3 min of CPU. Record: `results/audit/iterate_spread_g10.json`; run directories and the downloaded archives are in `runs/g10` and `runs/archives/g10-eca3d98` (not tracked).
+
+Velocity error on the 513-node grid over the window (steps 5000 to 10 000, six snapshots):
+
+| Run | window range | window median | final | rank of the final (1 = best of 6) |
+|---|---|---|---|---|
+| `re0010_seed0` | 0.306 to 0.482 | 0.334 | 0.315 | 2 |
+| `re0010_seed1` | 0.330 to 0.441 | 0.410 | 0.441 | 6 |
+| `re0010_seed2` | 0.314 to 0.440 | 0.395 | 0.314 | 1 |
+
+Across the three seeds:
+
+| Metric | range of finals | range of window medians | ratio | mean shift of a final from its median |
+|---|---|---|---|---|
+| velocity error | 0.127 | 0.077 | 1.7 | 0.044 |
+| velocity error, core | 0.193 | 0.094 | 2.1 | 0.058 |
+| pressure error, $r \ge 0.1$ (G5 reference) | 0.118 | 0.041 | 2.9 | 0.041 |
+| loss of the example, 5 fixed draws | 0.0018 | 0.0006 | 2.9 | 0.0008 |
+
+- Within one run the velocity error moves by 0.11 to 0.18 over the second half of training, so the last iterate is one draw from that band.
+- Stopping at the last step widens the seed spread of every metric by a factor of 1.7 to 2.9. Seed 1 ends on its worst snapshot for the velocity, core and pressure errors.
+- In G1 the seed that ended on a spike was seed 2 (0.505); here it is seed 1 (0.441). CUDA training is not bitwise reproducible, so which run ends badly is a matter of chance, not a property of the seed.
+- The new finals (0.315, 0.441, 0.314; mean 0.357) are consistent with G1's (0.350, 0.349, 0.505; mean 0.401). The Re = 10 conclusions of G1 do not change; a fair single number per run is the window median (0.334 to 0.410).
+- The loss on fixed points does not track the error: seed 1's highest-loss snapshot (step 8000) is not its highest-error one (step 10 000). Choosing the iterate by its training loss would therefore not reliably choose the best field.
+
+**PENDING: snapshot runs at Re = 100 and 400 (not run; need approval of about 5.5 GPU-hours, two sessions of about 2.8 h).** The procedure below is the one used for Re = 10, with `RE` set to 100 and 400.
 
 Cost basis: G1 trained the same nine runs in 7.8 GPU-hours on a T4 (0.87 h per run), plus 0.09 to 0.16 h of setup, tests, probe and packaging per session. Saving ten 5 MB snapshots per run adds seconds. Estimate: 3 sessions, about 2.8 h each, 8.1 to 8.3 GPU-hours in total; Re = 10 alone, where the spike was seen, is one session of about 2.8 h. Outputs: about 160 MB of snapshots and 50 MB of final checkpoints per session, 0.6 GB for all three (19 GB of local disk are free). CUDA training is not bitwise reproducible, so the new runs will not repeat G1's numbers exactly; the spread is measured within the new runs and compared with G1 statistically.
 
@@ -255,4 +280,4 @@ The CPU analysis takes about 10 s per snapshot (measured on a `full` checkpoint)
 1. G1: done and verified.
 2. G7 is complete. G2-R2, R3 and R4 cover objective reduction from two independently fitted accurate starts at one Reynolds number, under three continuation streams. Other Reynolds numbers, other fitting methods and the C-specific questions remain open.
 3. G3 (A1, A2 first): tests the cause, after approval of the methodological change.
-4. G5 is complete. G4, G6 (1025-node solve, memory-bound) and G10 (snapshot run, GPU) strengthen secondary points.
+4. G5 is complete; G10 is complete at Re = 10. G4, G6 (1025-node solve, memory-bound) and G10 at Re = 100 and 400 (GPU) strengthen secondary points.
