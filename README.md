@@ -379,7 +379,16 @@ At the budget of the example (`configs/full.yaml`):
 - **The lid-layer field still matches the trained networks.** At $\mathrm{Re} = 100$ the two best networks have a validation loss 1.05 and 1.32 times that of the lid-layer field, which has no recirculation, for velocity errors of 67% and 66% against 75%. At $\mathrm{Re} = 400$ the trained networks are 59 to 181 times above it. At $\mathrm{Re} = 10$ two of three networks are 16 to 27 times below it.
 - **Two weaknesses, not ranked.** At $\mathrm{Re} = 100$ the loss does not separate fields with and without recirculation at the values reached. At $\mathrm{Re} = 400$ the optimiser stops far above a loss that a two-parameter field attains, with 96% or more of the loss in the boundary terms. Which of the two controls the outcome, and which change of the recipe would remove it, has not been tested.
 - **The networks are close to the lid-layer family, but not members of it.** At $\mathrm{Re} = 100$ and $400$ every network that did not collapse is 2.6 to 8.3 times closer to its closest lid-layer field than to the reference, while the reference flow is 0.72 to 0.80 from the family. The networks carry 1% to 18% of their velocity in $v$, against 57% to 66% in the reference. They are not lid-layer fields: 13% to 28% of $u$ remains unexplained, and the slow motion in the central part of the cavity matches neither the family nor the reference. At $\mathrm{Re} = 400$ each network's loss is 43 to 372 times that of a lid-layer field next to it. These are measurements of where training ends; they do not show why it ends there.
-- **No collapse.** None of the nine networks has a saturated hidden layer, and no training record has vanishing residuals. The collapse of the reduced study is not reproduced, which does not rule it out at this budget: zero events in nine runs is consistent with a per-run probability of up to 0.28.
+- **No collapse in these nine runs.** None of the networks has a saturated hidden layer, and no training record has vanishing residuals. The collapse of the reduced study is not reproduced, which does not rule it out at this budget: zero events in nine runs is consistent with a per-run probability of up to 0.28.
+
+A second set of nine runs repeated this configuration on the same type of GPU, with the same seeds, and saved the network every 1000 steps. CUDA training is not bitwise reproducible, so these are new training trajectories:
+
+- **The cavity flow is again not recovered at $\mathrm{Re} = 100$ and $400$.** The final velocity errors are 50% to 153% over the six runs.
+- **The collapse also occurs at this budget.** Seed 1 at $\mathrm{Re} = 400$ becomes the constant field $u \approx 1/3$, $v \approx 0$ between steps 2100 and 2200 and stays there. Over both sets this is one run in 18.
+- **One network gets further than any of the first nine at $\mathrm{Re} = 100$.** Seed 1 ends at an error of 50%, with a vortex of 38% of the reference strength centred $0.04L$ from the reference centre. Its error is still falling when training stops.
+- **The last step can decide the reported error.** At $\mathrm{Re} = 100$ the final errors of the three seeds span 50% to 146%, while their medians over the second half of training span 76% to 91%. Seed 2 ends on a loss spike.
+
+See [docs/EXPERIMENT_GAPS.md](docs/EXPERIMENT_GAPS.md#g10-final-iterate-sensitivity-done).
 
 ### Continuation from an accurate cavity flow
 

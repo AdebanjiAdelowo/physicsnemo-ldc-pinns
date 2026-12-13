@@ -11,6 +11,8 @@ This document reports the study of [`configs/full.yaml`](../configs/full.yaml), 
 - The collapse to a constant field seen once in the reduced study did not recur in these nine runs.
 - At Re = 10 the larger budget lowers the error in two of three seeds.
 
+These statements describe the nine runs of this study. A later repetition of the same configuration found a collapse and a stronger vortex: see [section 11](#11-later-repetition-of-the-nine-runs).
+
 ## 1. What was run
 
 | Item | Value |
@@ -242,3 +244,17 @@ The verification script and its logs are kept outside Git under `runs/verificati
 ![Velocity error at the two budgets, seed by seed](../figures/full_budget_comparison.png)
 
 *Velocity error of each seed at the reduced budget (Apple MPS) and the upstream budget (CUDA), the pairs of section 3. Differences of about 0.03 or less are within device variation.*
+
+## 11. Later repetition of the nine runs
+
+Added 2026-12-13. Gap G10 trained the same matrix again (`configs/g10.yaml`: this configuration plus a model snapshot every 1000 steps; Tesla T4, commit `eca3d98`). CUDA training is not bitwise reproducible, so the runs are new trajectories with the same seeds. Sections 1 to 10 are unchanged and describe the original nine runs. Records: `results/audit/g10_final_states.json` and `results/audit/iterate_spread_g10.json`; details in [EXPERIMENT_GAPS.md, G10](EXPERIMENT_GAPS.md#g10-final-iterate-sensitivity-done).
+
+| Statement here | In the repetition | Reading |
+|---|---|---|
+| No run recovers the flow at Re = 100 and 400 | errors 0.495 to 1.531, none recovers it | holds, 0 of 12 |
+| Velocity errors of 0.66 to 0.90 at Re = 100 and 400 | 0.495, 0.792, 1.458 (Re = 100); 0.832, 0.849, 1.531 (Re = 400) | the range is too narrow for the recipe |
+| The vortex at Re = 100 has at most 19% of the reference strength | 38% in `re0100_seed1`, centred $0.04L$ from the reference centre, with the error still falling at step 10 000 | does not hold in general |
+| The lid-layer field scores a loss at or below every trained network | the six networks are 1.8 to 3500 times above it | holds |
+| The collapse did not recur (0 of 9) | `re0400_seed1` is the constant field $u = 0.333\,U$, $v = 0$ from step 2200 to the end | it does occur at this budget: 1 of 18 runs, 95% interval 0.001 to 0.27 |
+
+This changes the answer to question 4 of section 7: the collapse is reproduced, at this budget, on CUDA and at Re = 400. Its cause remains UNVERIFIED. On question 5 of section 8, the final errors at Re = 100 spread 6.2 times as widely over the seeds as the medians of the second half of training.
