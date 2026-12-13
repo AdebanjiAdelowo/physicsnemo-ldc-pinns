@@ -2,7 +2,7 @@
 
 What the evidence in this repository does not yet cover, ordered by how much each gap limits the conclusions. Findings F1 to F17 refer to [SCIENTIFIC_AUDIT.md](SCIENTIFIC_AUDIT.md).
 
-Status: **DONE** means run and reported. **PENDING** means fully specified, with commands that exist in this repository. **NOT IMPLEMENTED** means a design only, with no code. G1 ([FULL_BUDGET_STUDY.md](FULL_BUDGET_STUDY.md)), G5 ([PRESSURE_STUDY.md](PRESSURE_STUDY.md)) and G7 ([LID_LAYER_STUDY.md](LID_LAYER_STUDY.md)) are complete. G6 and G10 have CPU-side work done and a GPU or memory-bound step left PENDING. G2 includes a completed A/B comparison and unresolved C-specific questions.
+Status: **DONE** means run and reported. **PENDING** means fully specified, with commands that exist in this repository. **NOT IMPLEMENTED** means a design only, with no code. G1 ([FULL_BUDGET_STUDY.md](FULL_BUDGET_STUDY.md)), G5 ([PRESSURE_STUDY.md](PRESSURE_STUDY.md)), G7 ([LID_LAYER_STUDY.md](LID_LAYER_STUDY.md)) and G10 are complete. G6 has its feasibility estimate done and the memory-bound solve left PENDING. G2 includes a completed A/B comparison and unresolved C-specific questions.
 
 ## Budgets that must not be conflated
 
@@ -136,6 +136,10 @@ Cost per ablation at the upstream budget: the same as G1, 3 to 10 GPU hours for 
 
 **Question.** How often does a run collapse to the constant field (F2), and does it depend on Re or on the budget?
 
+**Evidence from G10 (2026-12-13).** The collapse also occurs at the upstream budget, on CUDA and at Re = 400: `g10/re0400_seed1` becomes the constant field $u = 0.333\,U$, $v = 0$ between steps 2100 and 2200 and stays there to step 10 000 (details in G10). Counting G1 and G10 together, 1 of 18 CUDA runs at this budget collapsed, a per-run probability with a 95% Clopper-Pearson interval of 0.001 to 0.27. The interval pools three Reynolds numbers and reuses three seeds, so it is a rough bound. The dependence on Re, budget and device remains open.
+
+The criteria used so far miss this event: `analyse_full.collapsed` asks for more than half of a hidden layer to be identically zero (here 155 of 512 neurons of the last layer), and its history scan asks for every residual to be below $10^{-20}$ (here `momentum_y` ends at $3 \times 10^{-20}$). `scripts/g10_final_states.py` tests the spread of the predicted velocity instead. G1's result of 0 of 9 does not depend on the threshold: no neuron of its final networks is constant.
+
 Run more seeds at the reduced budget, for example seeds 3 to 9 at Re = 100:
 
 ```bash
@@ -203,7 +207,7 @@ All runs used Apple MPS in float32. G1 adds CUDA. Neither result is bitwise repr
 
 The same configuration and seed ends at 0.383 on MPS and 0.350 on CUDA. Repeating one configuration several times per device, with the same seed, would separate device from seed effects. Cost: one upstream-budget run is about 53 min on a T4.
 
-## G10. Final-iterate sensitivity: DONE at Re = 10, snapshot runs at Re = 100 and 400 PENDING
+## G10. Final-iterate sensitivity: DONE
 
 The recipe keeps the last iterate. `full/re0010_seed2` ends on a loss spike (error 0.30 at step 9000, 0.50 at step 10 000). Saving snapshots every 1000 steps shows how much of the reported spread comes from where spikes fall. This changes the recipe's outputs, not its training.
 
@@ -250,10 +254,40 @@ Across the three seeds:
 - Within one run the velocity error moves by 0.11 to 0.18 over the second half of training, so the last iterate is one draw from that band.
 - Stopping at the last step widens the seed spread of every metric by a factor of 1.7 to 2.9. Seed 1 ends on its worst snapshot for the velocity, core and pressure errors.
 - In G1 the seed that ended on a spike was seed 2 (0.505); here it is seed 1 (0.441). CUDA training is not bitwise reproducible, so which run ends badly is a matter of chance, not a property of the seed.
-- The new finals (0.315, 0.441, 0.314; mean 0.357) are consistent with G1's (0.350, 0.349, 0.505; mean 0.401). The Re = 10 conclusions of G1 do not change; a fair single number per run is the window median (0.334 to 0.410).
+- The new Re = 10 finals (0.315, 0.441, 0.314; mean 0.357) are consistent with G1's (0.350, 0.349, 0.505; mean 0.401). The Re = 10 conclusions of G1 do not change; a fair single number per run is the window median (0.334 to 0.410).
 - The loss on fixed points does not track the error: seed 1's highest-loss snapshot (step 8000) is not its highest-error one (step 10 000). Choosing the iterate by its training loss would therefore not reliably choose the best field.
 
-**PENDING: snapshot runs at Re = 100 and 400 (not run; need approval of about 5.5 GPU-hours, two sessions of about 2.8 h).** The procedure below is the one used for Re = 10, with `RE` set to 100 and 400.
+**Snapshot runs at Re = 100 and 400 (done, 2026-12-12).** Two Kaggle sessions (kernels `adebanjiadelowo/physicsnemo-ldc-pinns-g10-re100-eca3d98` and `-re400-eca3d98`, the commit of the Re = 10 run, Tesla T4): 184 tests passed on each, 0.29 to 0.30 s per step, 2.6 and 2.7 h per session. The CPU re-evaluation of all nine final checkpoints matches the GPU evaluation to $3 \times 10^{-5}$ relative. `results/audit/iterate_spread_g10.json` now covers all nine runs (90 snapshots, 7 min of CPU); its Re = 10 entries are identical to the earlier record. Final states and the collapse scan: `results/audit/g10_final_states.json`, from `scripts/g10_final_states.py` (tests: `tests/test_g10_final_states.py`).
+
+Velocity error on the 513-node grid over the window (steps 5000 to 10 000, six snapshots):
+
+| Run | window range | window median | final | rank of the final (1 = best of 6) | end state |
+|---|---|---|---|---|---|
+| `re0100_seed0` | 0.790 to 1.224 | 0.834 | 0.792 | 2 | no recirculation |
+| `re0100_seed1` | 0.495 to 0.842 | 0.756 | 0.495 | 1 | partial vortex, error still falling |
+| `re0100_seed2` | 0.808 to 1.458 | 0.910 | 1.458 | 6 | ends on a loss spike |
+| `re0400_seed0` | 0.832 to 1.143 | 0.920 | 0.832 | 1 | no recirculation ($v$ error 1.000) |
+| `re0400_seed1` | 1.530 to 1.534 | 1.532 | 1.531 | 2 | constant field since step 2200 |
+| `re0400_seed2` | 0.849 to 1.182 | 0.901 | 0.849 | 1 | no recirculation ($v$ error 1.000) |
+
+Across the three seeds:
+
+| Metric | Re | range of finals | range of window medians | ratio | mean shift of a final from its median |
+|---|---|---|---|---|---|
+| velocity error | 100 | 0.963 | 0.154 | 6.2 | 0.284 |
+| velocity error, core | 100 | 1.348 | 0.175 | 7.7 | 0.391 |
+| pressure error, $r \ge 0.1$ | 100 | 0.361 | 0.126 | 2.9 | 0.096 |
+| velocity error | 400 | 0.698 | 0.631 | 1.1 | 0.047 |
+| velocity error, core | 400 | 0.824 | 0.793 | 1.0 | 0.019 |
+| pressure error, $r \ge 0.1$ | 400 | 0.008 | 0.014 | 0.6 | 0.007 |
+
+- **Re = 100: the last step decides the reported number.** The window medians lie within 0.154 of each other, the finals within 0.963. Seed 2 has a tracked error of 0.84 at step 9000 and ends at 1.46, because its loss jumps from 0.010 at step 9800 to 0.31 at step 9900 and is still 0.13 at step 10 000. Its residuals do not vanish and no neuron is dead, so this is a spike and not a collapse.
+- **Re = 400: the spread is set by the collapsed seed, not by the last step.** That run is constant over the whole window. Without it the finals differ by 0.016 and the medians by 0.019, from two runs only.
+- **One run at Re = 100 is further along than any in G1.** Seed 1 ends at 0.495 (G1: 0.655 to 0.837) with a vortex of 38% of the reference strength, $0.04L$ from the reference centre (G1: at most 19%, at least $0.18L$ away). Its tracked error falls from 0.82 to 0.49 over the last 3000 steps, with no sign of levelling off. It does not recover the flow: the $v$ error is 0.72. Whether it would with more steps is not known. Its window median (0.756) averages over this change, so for this run the median describes the past rather than the end state.
+- **What stands of G1.** No run at Re = 100 or 400 recovers the cavity flow at this budget (now 0 of 12), and the lid-layer field still scores a lower loss than each of them (the six new finals are 1.8 to 3500 times above it). The range of errors and the limits on the vortex stated in [FULL_BUDGET_STUDY.md](FULL_BUDGET_STUDY.md) describe its nine runs and are too narrow as statements about the recipe, and the collapse it did not see does occur.
+- **Recommendation.** Report the window median and range together with the final value, and report a collapse separately instead of averaging it.
+
+**Procedure and cost basis (as planned before the runs).** The commands below were used, one session at a time; for Re = 100 and 400 only the three zip archives of each session were downloaded (about 206 MB per session).
 
 Cost basis: G1 trained the same nine runs in 7.8 GPU-hours on a T4 (0.87 h per run), plus 0.09 to 0.16 h of setup, tests, probe and packaging per session. Saving ten 5 MB snapshots per run adds seconds. Estimate: 3 sessions, about 2.8 h each, 8.1 to 8.3 GPU-hours in total; Re = 10 alone, where the spike was seen, is one session of about 2.8 h. Outputs: about 160 MB of snapshots and 50 MB of final checkpoints per session, 0.6 GB for all three (19 GB of local disk are free). CUDA training is not bitwise reproducible, so the new runs will not repeat G1's numbers exactly; the spread is measured within the new runs and compared with G1 statistically.
 
@@ -280,4 +314,4 @@ The CPU analysis takes about 10 s per snapshot (measured on a `full` checkpoint)
 1. G1: done and verified.
 2. G7 is complete. G2-R2, R3 and R4 cover objective reduction from two independently fitted accurate starts at one Reynolds number, under three continuation streams. Other Reynolds numbers, other fitting methods and the C-specific questions remain open.
 3. G3 (A1, A2 first): tests the cause, after approval of the methodological change.
-4. G5 is complete; G10 is complete at Re = 10. G4, G6 (1025-node solve, memory-bound) and G10 at Re = 100 and 400 (GPU) strengthen secondary points.
+4. G5 and G10 are complete. G4 (now with one collapse at the upstream budget) and G6 (1025-node solve, memory-bound) strengthen secondary points.
