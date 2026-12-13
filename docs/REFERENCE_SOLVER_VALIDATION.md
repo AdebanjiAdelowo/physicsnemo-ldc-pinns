@@ -141,7 +141,7 @@ Status: **VERIFIED**. The stored evidence reproduces exactly on the same machine
 
 ## 10. What the reference does not provide
 
-- **No pressure.** The network pressure is not evaluated. A pressure could be recovered from $\psi$ by solving the pressure Poisson equation $\Delta p = 2(u_x v_y - u_y v_x)$ with Neumann data from the momentum equation (see [EXPERIMENT_GAPS.md](EXPERIMENT_GAPS.md)).
+- **No pressure from the solver.** It is recovered from $\psi$ afterwards, validated and compared with the networks in [PRESSURE_STUDY.md](PRESSURE_STUDY.md).
 - **No regularised-lid comparison.** The PINN loss effectively regularises the lid condition near the corners, through the weight $w$. The reference solves the classical discontinuous problem. Both converge to the same solution away from the corners, which F10 of the audit confirms for the error measure; a regularised-lid reference was not computed.
 - **No independent second solver.** Independence rests on the agreement with the spectral benchmark at Re = 1000 and with the finite-volume benchmark at Re = 100, not on a second implementation for Re = 10 and 400.
   - At Re = 400 the solver lies between two verified Reynolds numbers, and the grid convergence there is clean.

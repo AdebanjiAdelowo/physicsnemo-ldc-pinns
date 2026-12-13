@@ -148,7 +148,7 @@ Metrics per run:
 - the loss and its seven terms every 100 steps, and the velocity error on 129 × 129 nodes every 500 or 1000 steps;
 - training time and inference time, with the device synchronised.
 
-The pressure is not compared: the reference solver does not compute it.
+The reference solver does not compute the pressure. It is recovered from the solution afterwards and compared separately in [docs/PRESSURE_STUDY.md](docs/PRESSURE_STUDY.md).
 
 ## Installation
 
@@ -402,7 +402,7 @@ At $\mathrm{Re}=400$, the PhysicsNeMo architecture represented the reference flo
 - The reduced study ran on MPS and the study at the upstream settings on CUDA, so a comparison between them mixes budget and device. The same configuration and seed differs by 3.3 percentage points between the two devices.
 - Only the viscosity is varied. Loss weights, network size, activation, learning rate, sampling and the unnormalised inputs are those of the example, and none of them is tested as a cause of the behaviour.
 - Fixed training budgets, not converged runs. The reported errors are those of the last step; in several runs the tracked error was lower at an earlier step.
-- The pressure is not evaluated. The reference solver uses the stream-function and vorticity form and does not produce it.
+- The reference pressure is recovered from the stream-function and vorticity solution, not solved for directly, and it is determined to about 0.5% only at distances of at least $0.05L$ from the two lid corners. At $\mathrm{Re} = 10$ the networks reproduce its pattern in the central part (correlation 0.97 to 1.00) with 43% to 82% of its amplitude. At $\mathrm{Re} = 100$ and $400$, 10 of the 12 networks of the reduced study and the first set at the upstream settings have at most 7% of it. The study metrics and figures above cover the velocity only. See [docs/PRESSURE_STUDY.md](docs/PRESSURE_STUDY.md).
 - The reference has a discontinuous boundary velocity at the two upper corners, while the loss of the example weights the lid condition down to zero there. Part of the error over the whole cavity sits at these corners; the error in the central part is reported separately for that reason.
 - All runs used single precision. The reduced study and `official` ran on Apple MPS, the study at the upstream settings on a Tesla T4. Results on different devices are not bitwise identical.
 - Training and inference times were recorded while another training job was using the same machine, and the machine slept for seven hours during the evaluation of the reduced study. They are kept in the records and are not benchmarks; no timing result is reported. An isolated measurement before the studies gave about 0.5 s per step for the upstream recipe on MPS.

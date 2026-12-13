@@ -138,7 +138,7 @@ For every final network, `network_state` records, per hidden layer and over ever
 - No record of any run has vanishing residual terms.
 - `re0100_seed1` had a tracked error of 1.50 at step 1000. The loss terms show a loss spike there (0.14, with non-zero residuals), not a collapse. The run recovered to 0.79 by step 2000.
 
-**Status.** The collapse was observed in 1 of 9 runs of the reduced study (MPS) and in 0 of 9 runs at the upstream budget (CUDA), and in 0 of 3 at Re = 100. For a per-run probability $p$, zero events in nine runs gives a one-sided 95% upper bound of $p \le 0.28$. The phenomenon is **not reproduced** here. That neither establishes that it cannot occur at this budget nor attributes it to the budget, the device or any other factor. Its cause remains UNVERIFIED (audit F2).
+**Status.** The collapse was observed in 1 of 9 runs of the reduced study (MPS) and in 0 of 9 runs at the upstream budget (CUDA), and in 0 of 3 at Re = 100. For a per-run probability $p$, zero events in nine runs gives a one-sided 95% upper bound of $p \le 0.28$. The phenomenon is **not reproduced** here. That neither establishes that it cannot occur at this budget nor attributes it to the budget, the device or any other factor. Its cause remains UNVERIFIED (audit F2). *Update 2026-12-13: a later repetition did collapse at this budget ([section 11](#11-later-repetition-of-the-nine-runs)).*
 
 ## 6. The analytic counterexample under the same objective
 
@@ -183,7 +183,7 @@ Yes. Its loss is unchanged, since it is a property of the objective. At Re = 100
 
 **4. Is the neuron collapse reproducible?**
 
-Not in this study: 0 of 9 runs, 0 of 3 at Re = 100, no saturated layer and no vanishing residuals. Status: not reproduced. With nine runs, a per-run probability up to 0.28 is consistent with this. The cause of the reduced-study collapse is not attributed (UNVERIFIED).
+Not in this study: 0 of 9 runs, 0 of 3 at Re = 100, no saturated layer and no vanishing residuals. Status: not reproduced. With nine runs, a per-run probability up to 0.28 is consistent with this. The cause of the reduced-study collapse is not attributed (UNVERIFIED). *Update 2026-12-13: reproduced in a later repetition, in 1 of 9 runs, at Re = 400 ([section 11](#11-later-repetition-of-the-nine-runs)).*
 
 **5. Weighted objective, optimisation procedure, or both?**
 
@@ -203,7 +203,7 @@ The results concern one network, one loss and one optimiser from one example. Th
 3. How frequent is the constant-field collapse, and on which factors does it depend (G4 at both budgets, with denser checkpoints)?
 4. How large is device-to-device variation of a trained run? One pair gives 0.383 (MPS) against 0.350 (CUDA). Repeated runs per device would separate device from seed effects.
 5. How sensitive is the reported final error to the loss spikes at the end of training (last iterate against the best tracked iterate, or a learning-rate schedule that ends lower)?
-6. The pressure is still not evaluated (G5).
+6. The pressure was not evaluated in this study. It has since been compared with a recovered reference pressure for these nine networks: [PRESSURE_STUDY.md](PRESSURE_STUDY.md) (G5).
 
 ## 9. Reproduction
 
@@ -247,7 +247,7 @@ The verification script and its logs are kept outside Git under `runs/verificati
 
 ## 11. Later repetition of the nine runs
 
-Added 2026-12-13. Gap G10 trained the same matrix again (`configs/g10.yaml`: this configuration plus a model snapshot every 1000 steps; Tesla T4, commit `eca3d98`). CUDA training is not bitwise reproducible, so the runs are new trajectories with the same seeds. Sections 1 to 10 are unchanged and describe the original nine runs. Records: `results/audit/g10_final_states.json` and `results/audit/iterate_spread_g10.json`; details in [EXPERIMENT_GAPS.md, G10](EXPERIMENT_GAPS.md#g10-final-iterate-sensitivity-done).
+Added 2026-12-13. Gap G10 trained the same matrix again (`configs/g10.yaml`: this configuration plus a model snapshot every 1000 steps; Tesla T4, commit `eca3d98`). CUDA training is not bitwise reproducible, so the runs are new trajectories with the same seeds. Sections 1 to 10 describe the original nine runs; later results are marked there as updates. Records: `results/audit/g10_final_states.json` and `results/audit/iterate_spread_g10.json`; details in [EXPERIMENT_GAPS.md, G10](EXPERIMENT_GAPS.md#g10-final-iterate-sensitivity-done).
 
 | Statement here | In the repetition | Reading |
 |---|---|---|

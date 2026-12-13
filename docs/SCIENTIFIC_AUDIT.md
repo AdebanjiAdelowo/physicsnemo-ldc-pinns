@@ -52,10 +52,10 @@ uv run python scripts/audit.py --runs-root <directory with official/ and local/ 
 | F14 | "Python 3.11 to 3.14": the recorded environment requires Python 3.12 or later (NumPy 2.5.3). | INCORRECT (fixed) |
 | F15 | That the failure at Re = 100 and 400 persists at the upstream budget. | VERIFIED for the nine runs of `configs/full.yaml` (addendum, F18) |
 | F16 | Which feature of the recipe causes the failure (distance weighting, unnormalised inputs, loss balance, optimiser). | UNVERIFIED as a cause; F1 shows that the loss formulation admits the observed failure mode at any budget |
-| F17 | Pressure. | UNVERIFIED: not evaluated, the reference does not compute it |
+| F17 | Pressure. | Evaluated since the audit (G5, [PRESSURE_STUDY.md](PRESSURE_STUDY.md)): at Re = 10 the networks have the right pattern in the core at 43% to 82% of the amplitude; at Re = 100 and 400, 10 of 12 have at most 7% of it. At the time of the audit: UNVERIFIED, the reference does not compute it |
 | F18 | At the upstream budget no run at Re = 100 or 400 recovers the cavity flow (errors 0.66 to 0.90; primary vortex absent or at most 19% of the reference strength). At Re = 10 the error falls in two of three seeds. | VERIFIED (addendum) |
 | F19 | The lid-layer counterexample of F1 still matches or beats every trained network at Re = 100 and 400 at the upstream budget. | VERIFIED (addendum) |
-| F20 | The constant-field collapse of F2 recurs at the upstream budget. | Not reproduced: 0 of 9 runs (addendum) |
+| F20 | The constant-field collapse of F2 recurs at the upstream budget. | VERIFIED by a later repetition (G10): 1 of 9 runs, `re0400_seed1`. Not reproduced in the first nine runs (addendum) |
 | F21 | The Kaggle launcher ran on Kaggle as written. | INCORRECT (fixed): three environment and memory defects, found and fixed while running the study (addendum) |
 | F22 | At Re = 100 and 400 the trained networks are close to the lid-layer family: distance 0.13 to 0.28 to the closest member, against 0.66 to 1.08 to the reference, with the reference flow itself 0.72 to 0.80 from the family. | VERIFIED as a measurement (second addendum); not members of the family, and no cause is implied |
 | F23 | The lid-layer thickness $\delta$ is identifiable from each network's field. | VERIFIED for all 18 non-constant networks; the side-wall length $\varepsilon$ is below the grid resolution for 8 of them |
@@ -304,7 +304,9 @@ Added after the audit, when `configs/full.yaml` was run on CUDA. Full report: [F
 - The validation losses of the trained networks, over 25 independent batches, are 1.05 to 14.7 times the lid-layer value at Re = 100 and 59 to 181 times it at Re = 400.
 - At Re = 100 the two best networks tie with a field that has no vortex.
 
-**F20. Collapse not reproduced.** No hidden neuron of any of the nine final networks is constant or identically zero over the cavity, and no training record has vanishing residuals. Zero events in nine runs bounds the per-run probability at 0.28 (one-sided 95%). The cause of the collapse in F2 remains UNVERIFIED and is not attributed to budget or device.
+**F20. Collapse not reproduced in these nine runs.** No hidden neuron of any of the nine final networks is constant or identically zero over the cavity, and no training record has vanishing residuals. Zero events in nine runs bounds the per-run probability at 0.28 (one-sided 95%). The cause of the collapse in F2 remains UNVERIFIED and is not attributed to budget or device.
+
+*Update, 2026-12-13.* A repetition of the nine runs (G10) collapsed once: at Re = 400, seed 1 becomes the constant field $u = 0.333\,U$, $v = 0$ between steps 2100 and 2200 and stays there. The collapse therefore does occur at the upstream budget and on CUDA, in 1 of 18 runs (95% Clopper-Pearson interval 0.001 to 0.27). Its cause remains UNVERIFIED. Record: `results/audit/g10_final_states.json`; details in [EXPERIMENT_GAPS.md](EXPERIMENT_GAPS.md#g10-final-iterate-sensitivity-done).
 
 **F16, revisited.** The study separates two weaknesses but does not rank them:
 

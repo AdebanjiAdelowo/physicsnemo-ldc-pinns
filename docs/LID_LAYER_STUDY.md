@@ -194,7 +194,7 @@ Distances and errors are relative $L^2$ norms; "core" is at least $0.1L$ from ev
 - Equal node weights, as in the evaluation of the studies. Trapezoidal weights would change the boundary contribution slightly; the corner-exclusion fits bound that effect for $\delta$.
 - $\varepsilon$ is below the resolution of the 513-node grid for 8 networks. Resolving it would need evaluation on a finer grid near the side walls, which does not affect $\delta$ or the distance.
 - The loss of each field is a Monte Carlo estimate over 25 draws, with its standard error recorded in the JSON: at most 3.7% for the networks, 1.6% for lid-layer fields with resolved $\varepsilon$, and 7.9% for the smoothest members. Lid-layer fields with $\varepsilon$ at the lower bound have heavy-tailed losses (standard error up to 68%), which is why they are not used for comparisons.
-- Pressure is not compared; the family has $p = 0$ and the reference has no pressure (G5).
+- Pressure is not compared here; the family has $p = 0$. The networks' pressure is compared with a recovered reference pressure in [PRESSURE_STUDY.md](PRESSURE_STUDY.md) (G5).
 
 ## 7. Reproduction and cost
 
