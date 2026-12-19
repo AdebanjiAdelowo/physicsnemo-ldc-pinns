@@ -186,7 +186,13 @@ The extrapolation is a power law in the number of unknowns through 257 and 513 n
 PYTHONPATH=src uv run --frozen --offline python -c "from pinn_cavity import reference as r; [r.load_or_solve(float(re), 1025, 0.1, 0.1, 1.0, 'data') for re in (10, 400)]"
 ```
 
-This writes `data/reference_re10_n1025_*.npz` and `data/reference_re400_n1025_*.npz` (about 25 MB each, not tracked). Comparing them with the 513-node references, and the pressure of G5 on them, needs no new code beyond a short script.
+This writes `data/reference_re10_n1025_*.npz` and `data/reference_re400_n1025_*.npz` (about 25 MB each, not tracked). That script is `scripts/compare_g6.py` (tests: `tests/test_compare_g6.py`, on synthetic nested fields). Once both solutions exist, it writes `results/audit/g6_comparison.json`. The record holds the successive-grid differences and orders, the error of the 513-node solution predicted from the coarser grids and measured against 1025 nodes, the centreline extrema, the recovered pressure on both grids, and the change in each network's velocity error against the finer reference. It does not start a solve:
+
+```bash
+uv run --frozen --offline python scripts/compare_g6.py --out results/audit/g6_comparison.json
+```
+
+**Attempt (2026-12-14, not completed).** The solve was started once on this machine while other work was running. It held about 6 GB in memory and spent most of its time in swap (14 GB). It stopped before writing either solution, without a recorded cause.
 
 ## G7. Is the trained field a lid layer: DONE
 
